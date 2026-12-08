@@ -174,12 +174,14 @@ class AuthOpenApi
         tags: ["Identity - Authentication"],
         summary: "Verify user email address via signed URL",
         parameters: [
-            new OA\Parameter(name: "id", in: "path", required: true, description: "User ID", schema: new OA\Schema(type: "integer")),
+            new OA\Parameter(name: "id", in: "path", required: true, description: "User ID", schema: new OA\Schema(type: "string")),
             new OA\Parameter(name: "hash", in: "path", required: true, description: "Email verification hash", schema: new OA\Schema(type: "string"))
         ],
         responses: [
-            new OA\Response(response: 200, description: "Email verified successfully"),
-            new OA\Response(response: 400, description: "Invalid or expired signature")
+            new OA\Response(response: 200, description: "Email verified successfully (or already verified)"),
+            new OA\Response(response: 403, description: "Invalid or expired signature"),
+            new OA\Response(response: 404, description: "User not found"),
+            new OA\Response(response: 422, description: "Verification hash does not match the user's email")
         ]
     )]
     #[OA\Post(

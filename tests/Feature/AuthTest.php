@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Auth\Events\Verified;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
+use App\Domains\Identity\Application\Mail\EmailVerifiedMail;
 
 class AuthTest extends TestCase
 {
@@ -261,8 +265,7 @@ class AuthTest extends TestCase
             ['id' => $user->id, 'hash' => sha1($user->getEmailForVerification())]
         );
 
-        $response = $this->actingAs($user, 'sanctum')
-            ->getJson($verificationUrl);
+        $response = $this->getJson($verificationUrl);
 
         $response->assertStatus(200)
             ->assertJson([
@@ -270,6 +273,77 @@ class AuthTest extends TestCase
                 'message' => 'تم تفعيل البريد الإلكتروني بنجاح',
             ]);
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_verifying_email_dispatches_verified_event(): void
+    {
+        Event::fake([Verified::class]);
+
+        $user = User::factory()->create(['email_verified_at' => null]);
+
+        $this->getJson($this->verificationUrlFor($user))->assertStatus(200);
+
+        Event::assertDispatched(Verified::class, fn ($event) => $event->user->is($user));
+    }
+
+    public function test_verifying_email_sends_confirmation_mail_to_the_user(): void
+    {
+        Mail::fake();
+
+        $user = User::factory()->create(['email_verified_at' => null]);
+
+        $this->getJson($this->verificationUrlFor($user))->assertStatus(200);
+
+        Mail::assertSent(EmailVerifiedMail::class, fn ($mail) => $mail->hasTo($user->email));
+    }
+
+    public function test_verification_with_wrong_hash_is_rejected(): void
+    {
+        Event::fake([Verified::class]);
+
+        $user = User::factory()->create(['email_verified_at' => null]);
+        $url = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1('someone-else@example.com')]
+        );
+
+        $this->getJson($url)->assertStatus(422);
+
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+        Event::assertNotDispatched(Verified::class);
+    }
+
+    public function test_verification_without_valid_signature_is_rejected(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => null]);
+        $hash = sha1($user->getEmailForVerification());
+
+        $this->getJson("/api/v1/email/verify/{$user->id}/{$hash}")->assertStatus(403);
+
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_verifying_an_already_verified_email_sends_nothing(): void
+    {
+        Event::fake([Verified::class]);
+        Mail::fake();
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+
+        $this->getJson($this->verificationUrlFor($user))->assertStatus(200);
+
+        Event::assertNotDispatched(Verified::class);
+        Mail::assertNothingSent();
+    }
+
+    private function verificationUrlFor(User $user): string
+    {
+        return URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1($user->getEmailForVerification())]
+        );
     }
 
     public function test_user_can_request_verification_email(): void

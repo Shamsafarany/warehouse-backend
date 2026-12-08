@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\ApiResponse;
 use App\Domains\Identity\Presentation\Http\Requests\RegisterRequest;
 use App\Domains\Identity\Presentation\Http\Requests\LoginRequest;
+use App\Domains\Identity\Infrastructure\Models\User;
 use App\Domains\Identity\Presentation\Http\Resources\UserResource;
 use App\Domains\Identity\Application\Actions\RegisterUserAction;
 use App\Domains\Identity\Application\Actions\LoginUserAction;
@@ -16,7 +17,7 @@ use App\Domains\Identity\Application\Actions\UpdateUserPasswordAction;
 use App\Domains\Identity\Application\Actions\UpdateUserProfileAction;
 use App\Domains\Identity\Presentation\Http\Requests\UpdatePasswordRequest;
 use App\Domains\Identity\Presentation\Http\Requests\UpdateProfileRequest;
-use Illuminate\Foundation\Auth\EmailVerificationRequest;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -118,16 +119,24 @@ class AuthController extends Controller
         );
     }
 
-    public function verifyEmail(EmailVerificationRequest $request): JsonResponse
+    public function verifyEmail(string $id, string $hash): JsonResponse
     {
-        if ($request->user()->hasVerifiedEmail()) {
+        $user = User::findOrFail($id);
+
+        if (! hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
+            return $this->errorResponse('رابط التحقق غير صالح.', 422);
+        }
+
+        if ($user->hasVerifiedEmail()) {
             return $this->successResponse(
                 null,
                 'البريد الإلكتروني مفعل مسبقاً'
             );
         }
 
-        $request->fulfill();
+        $user->markEmailAsVerified();
+
+        event(new Verified($user));
 
         return $this->successResponse(
             null,
