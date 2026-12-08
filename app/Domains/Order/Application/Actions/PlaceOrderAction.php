@@ -19,23 +19,31 @@ class PlaceOrderAction
 {
     public function execute(User $user, array $data = []): Order
     {
-        // 1. Fetch user cart with items and products
-        $cart = Cart::with(['items.product'])->where('user_id', $user->id)->first();
-
-        // 2. Check if cart is empty
-        if (!$cart || $cart->items->isEmpty()) {
-            throw new EmptyCartException('لا يمكن إتمام الطلب، السلة فارغة.');
-        }
-
         try {
-            // 3. Begin Transaction
-            $order = DB::transaction(function () use ($user, $data, $cart) {
+            // 1. Begin Transaction
+            $order = DB::transaction(function () use ($user, $data) {
+                // 2. Lock the user's cart row INSIDE the transaction.
+                // A second request (e.g. a double-click) waits here until the first
+                // one commits, then finds the cart empty instead of ordering again.
+                $cart = Cart::where('user_id', $user->id)->lockForUpdate()->first();
+
+                // 3. Read items only AFTER the lock is held, so we see the latest cart
+                $cart?->load('items.product');
+
+                if (!$cart || $cart->items->isEmpty()) {
+                    throw new EmptyCartException('لا يمكن إتمام الطلب، السلة فارغة.');
+                }
+
                 $totalAmount = 0;
                 $orderItemsData = [];
                 $inventoryActions = [];
 
-                // 4. Validate products, lock inventory, and prepare snapshots
-                foreach ($cart->items as $cartItem) {
+                // 4. Validate products, lock inventory, and prepare snapshots.
+                // Lock rows in a fixed order (by product_id) so two concurrent orders
+                // can never wait on each other's locks (deadlock).
+                $sortedItems = $cart->items->sortBy('product_id');
+
+                foreach ($sortedItems as $cartItem) {
                     $product = $cartItem->product;
 
                     if (!$product) {

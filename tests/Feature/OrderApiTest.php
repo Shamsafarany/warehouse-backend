@@ -267,6 +267,26 @@ class OrderApiTest extends TestCase
             ->assertJsonPath('data.status', OrderStatus::PENDING->value);
     }
 
+    public function test_placing_the_same_order_twice_creates_only_one_order(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::CUSTOMER]);
+        $product = Product::factory()->create(['is_active' => true, 'price' => 100.00]);
+        $inventory = Inventory::factory()->create(['product_id' => $product->id, 'stock_quantity' => 10]);
+
+        $cart = Cart::factory()->create(['user_id' => $user->id]);
+        $cart->items()->create(['product_id' => $product->id, 'quantity' => 2]);
+
+        // First request (e.g. the user's first click)
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/orders')->assertStatus(201);
+
+        // Second request (the double-click) must be rejected: the cart is empty now
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/orders')->assertStatus(422);
+
+        $this->assertSame(1, Order::where('user_id', $user->id)->count());
+        // Stock was reduced once (10 - 2), not twice
+        $this->assertSame(8, $inventory->fresh()->stock_quantity);
+    }
+
     public function test_price_calculation_uses_server_pricing(): void
     {
         $user = User::factory()->create(['role' => UserRole::CUSTOMER]);

@@ -29,7 +29,9 @@ class CancelOrderAction
                 OrderStatus::CANCELLED
             );
 
-            foreach ($order->items as $item) {
+            // Lock inventory rows in the same fixed order as PlaceOrderAction
+            // (by product_id) to avoid deadlocks with concurrent orders.
+            foreach ($order->items->sortBy('product_id') as $item) {
 
                 $inventory = Inventory::query()
                     ->where('product_id', $item->product_id)
