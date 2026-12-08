@@ -37,7 +37,7 @@ class AddToCartAction
             $inventory = Inventory::where('product_id', $productId)->lockForUpdate()->firstOrFail();
 
             if ($inventory->stock_quantity < $totalRequestedQuantity) {
-                throw new InsufficientStockException('The requested quantity exceeds available stock.');
+                throw new InsufficientStockException('الكمية المطلوبة تتجاوز المخزون المتاح.');
             }
 
             if ($cartItem) {

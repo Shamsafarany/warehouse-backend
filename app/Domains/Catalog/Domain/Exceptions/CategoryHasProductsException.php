@@ -2,23 +2,12 @@
 
 namespace App\Domains\Catalog\Domain\Exceptions;
 
-use Exception;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Response;
+use App\Domains\Shared\Domain\Exceptions\BusinessRuleException;
 
-class CategoryHasProductsException extends Exception
+class CategoryHasProductsException extends BusinessRuleException
 {
     public function __construct(string $message = 'لا يمكن حذف التصنيف لوجود منتجات مرتبطة به.')
     {
-        parent::__construct($message, Response::HTTP_CONFLICT);
-    }
-
-    public function render(): JsonResponse
-    {
-        return response()->json([
-            'success' => false,
-            'status_code' => Response::HTTP_CONFLICT,
-            'message' => $this->getMessage(),
-        ], Response::HTTP_CONFLICT);
+        parent::__construct($message);
     }
 }

@@ -248,10 +248,10 @@ class InventoryApiTest extends TestCase
                 'notes' => 'محاولة إخراج أكبر من المخزون',
             ]);
 
-        $response->assertStatus(409)
+        $response->assertStatus(422)
             ->assertJson([
                 'success' => false,
-                'status_code' => 409,
+                'status_code' => 422,
                 'message' => 'لا يمكن إخراج كمية أكبر من المخزون المتاح.',
             ]);
 

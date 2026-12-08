@@ -50,7 +50,7 @@ class AuthOpenApi
         ),
         responses: [
             new OA\Response(response: 200, description: "Logged in successfully"),
-            new OA\Response(response: 401, description: "Invalid credentials"),
+            new OA\Response(response: 401, description: "Invalid credentials (message: بيانات الدخول غير صحيحة.)"),
             new OA\Response(response: 422, description: "Validation error"),
             new OA\Response(response: 429, description: "Too many requests")
         ]

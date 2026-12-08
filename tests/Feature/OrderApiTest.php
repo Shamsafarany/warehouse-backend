@@ -134,8 +134,14 @@ class OrderApiTest extends TestCase
         $response = $this->actingAs($user, 'sanctum')
             ->patchJson("/api/v1/orders/{$order->id}/cancel");
 
-        // Fails with server exception when inventory resource is missing in action
-        $response->assertStatus(500);
+        // Unexpected error: generic 500, and the internal error text is NOT leaked
+        $response->assertStatus(500)
+            ->assertJson([
+                'success' => false,
+                'status_code' => 500,
+                'message' => 'حدث خطأ غير متوقع في الخادم.',
+            ]);
+        $this->assertStringNotContainsString('Inventory not found', $response->getContent());
         $this->assertEquals(OrderStatus::PENDING, $order->fresh()->status);
     }
 
@@ -174,7 +180,8 @@ class OrderApiTest extends TestCase
             ]);
 
         $response->assertStatus(422)
-            ->assertJsonPath('success', false);
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('status_code', 422);
     }
 
     public function test_non_admin_cannot_change_status(): void
@@ -242,7 +249,8 @@ class OrderApiTest extends TestCase
         $response = $this->actingAs($user, 'sanctum')
             ->postJson('/api/v1/orders');
 
-        $response->assertStatus(409);
+        $response->assertStatus(422)
+            ->assertJsonPath('success', false);
 
         // Verify atomicity: stock is untouched and no order was created
         $this->assertEquals(1, $inventory->fresh()->stock_quantity);

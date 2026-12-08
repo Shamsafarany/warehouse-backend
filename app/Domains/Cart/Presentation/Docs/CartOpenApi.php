@@ -59,19 +59,8 @@ class CartOpenApi
             ),
             new OA\Response(response: 401, description: "Unauthenticated"),
             new OA\Response(
-                response: 409, 
-                description: "Conflict - Insufficient stock (InsufficientStockException)",
-                content: new OA\JsonContent(
-                    properties: [
-                        new OA\Property(property: "success", type: "boolean", example: false),
-                        new OA\Property(property: "status_code", type: "integer", example: 409),
-                        new OA\Property(property: "message", type: "string", example: "لا يمكن إخراج كمية أكبر من المخزون المتاح.")
-                    ]
-                )
-            ),
-            new OA\Response(
                 response: 422, 
-                description: "Unprocessable Entity - Inactive product or validation failure",
+                description: "Unprocessable Entity - Inactive product, insufficient stock, or validation failure",
                 content: new OA\JsonContent(
                     properties: [
                         new OA\Property(property: "success", type: "boolean", example: false),
@@ -118,8 +107,7 @@ class CartOpenApi
             ),
             new OA\Response(response: 401, description: "Unauthenticated"),
             new OA\Response(response: 404, description: "Cart item not found or belongs to another user (IDOR protection)"),
-            new OA\Response(response: 409, description: "Conflict - Insufficient stock"),
-            new OA\Response(response: 422, description: "Validation error")
+            new OA\Response(response: 422, description: "Validation error or insufficient stock")
         ]
     )]
     #[OA\Delete(

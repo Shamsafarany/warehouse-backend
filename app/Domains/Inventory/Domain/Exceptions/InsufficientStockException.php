@@ -2,23 +2,12 @@
 
 namespace App\Domains\Inventory\Domain\Exceptions;
 
-use Exception; 
-use Symfony\Component\HttpFoundation\Response;
-use Illuminate\Http\JsonResponse;
+use App\Domains\Shared\Domain\Exceptions\BusinessRuleException;
 
-class InsufficientStockException extends Exception
+class InsufficientStockException extends BusinessRuleException
 {
     public function __construct(string $message = 'لا يمكن إخراج كمية أكبر من المخزون المتاح.')
     {
-        parent::__construct($message, Response::HTTP_CONFLICT);
-    }
-
-    public function render(): JsonResponse
-    {
-        return response()->json([
-            'success' => false,
-            'status_code' => Response::HTTP_CONFLICT,
-            'message' => $this->getMessage(),
-        ], Response::HTTP_CONFLICT);
+        parent::__construct($message);
     }
 }

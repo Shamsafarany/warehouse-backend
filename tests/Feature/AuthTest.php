@@ -345,6 +345,7 @@ class AuthTest extends TestCase
             ->assertJson([
                 'success' => false,
                 'status_code' => 401,
+                'message' => 'بيانات الدخول غير صحيحة.',
             ]);
     }
 

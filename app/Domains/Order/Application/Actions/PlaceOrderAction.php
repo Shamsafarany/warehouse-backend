@@ -9,7 +9,6 @@ use App\Domains\Inventory\Domain\Exceptions\ProductNotAvailableException;
 use App\Domains\Identity\Infrastructure\Models\User;
 use App\Domains\Order\Domain\Enums\OrderStatus;
 use App\Domains\Order\Domain\Exceptions\EmptyCartException;
-use App\Domains\Order\Domain\Events\OrderPlaced;
 use App\Domains\Order\Infrastructure\Models\Order;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -23,8 +22,7 @@ class PlaceOrderAction
             // 1. Begin Transaction
             $order = DB::transaction(function () use ($user, $data) {
                 // 2. Lock the user's cart row INSIDE the transaction.
-                // A second request (e.g. a double-click) waits here until the first
-                // one commits, then finds the cart empty instead of ordering again.
+                // A second request (e.g. a double-click) waits here until the first one commits, then finds the cart empty instead of ordering again.
                 $cart = Cart::where('user_id', $user->id)->lockForUpdate()->first();
 
                 // 3. Read items only AFTER the lock is held, so we see the latest cart

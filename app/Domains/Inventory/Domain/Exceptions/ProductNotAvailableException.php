@@ -2,17 +2,12 @@
 
 namespace App\Domains\Inventory\Domain\Exceptions;
 
-use Exception;
-use Illuminate\Http\JsonResponse;
+use App\Domains\Shared\Domain\Exceptions\BusinessRuleException;
 
-class ProductNotAvailableException extends Exception
+class ProductNotAvailableException extends BusinessRuleException
 {
-    public function render($request): JsonResponse
+    public function __construct(string $message = 'المنتج غير متوفر أو غير فعال.')
     {
-        return response()->json([
-            'success' => false,
-            'status_code' => 422,
-            'message' => $this->getMessage() ?: 'المنتج غير متوفر أو غير فعال.',
-        ], 422);
+        parent::__construct($message);
     }
 }

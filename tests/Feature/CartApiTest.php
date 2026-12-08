@@ -144,10 +144,11 @@ class CartApiTest extends TestCase
 
         $response = $this->actingAs($user)->postJson('/api/v1/cart', $payload);
 
-        $response->assertStatus(409)
+        $response->assertStatus(422)
             ->assertJson([
                 'success' => false,
-                'status_code' => 409,
+                'status_code' => 422,
+                'message' => 'الكمية المطلوبة تتجاوز المخزون المتاح.',
             ]);
     }
 

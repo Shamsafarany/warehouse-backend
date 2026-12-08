@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Domains\Catalog\Infrastructure\Models\Category;
 use App\Domains\Catalog\Infrastructure\Models\Product;
 use App\Domains\Identity\Infrastructure\Models\User;
+use App\Domains\Order\Infrastructure\Models\OrderItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -120,5 +121,24 @@ class ProductApiTest extends TestCase
             ]);
 
         $this->assertSoftDeleted($product);
+    }
+
+    public function test_cannot_delete_a_product_that_is_linked_to_orders(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $product = Product::factory()->create();
+        OrderItem::factory()->create(['product_id' => $product->id]);
+
+        $response = $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/v1/admin/products/{$product->id}");
+
+        $response->assertStatus(422)
+            ->assertJson([
+                'success' => false,
+                'status_code' => 422,
+                'message' => 'لا يمكن حذف المنتج لأنه مرتبط بطلبات موجودة مسبقاً.',
+            ]);
+
+        $this->assertNotSoftDeleted($product);
     }
 }
