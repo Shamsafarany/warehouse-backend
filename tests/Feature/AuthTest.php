@@ -10,8 +10,8 @@ use Tests\TestCase;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Auth\Notifications\VerifyEmail;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Domains\Identity\Application\Notifications\QueuedVerifyEmail;
+use App\Domains\Identity\Application\Notifications\QueuedResetPassword;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -29,7 +29,6 @@ class AuthTest extends TestCase
             'email' => 'sham@example.com',
             'password' => 'password123',
             'password_confirmation' => 'password123',
-            'role' => UserRole::CUSTOMER->value,
         ]);
 
         $response->assertStatus(201)
@@ -56,6 +55,35 @@ class AuthTest extends TestCase
         ]);
     }
 
+    public function test_registration_rejects_a_role_field(): void
+    {
+        $response = $this->postJson('/api/v1/auth/register', [
+            'first_name' => 'Evil',
+            'last_name' => 'User',
+            'email' => 'evil@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => UserRole::ADMIN->value,
+        ]);
+
+        $response->assertStatus(422)->assertJsonValidationErrors(['role']);
+
+        $this->assertDatabaseMissing('users', ['email' => 'evil@example.com']);
+    }
+
+    public function test_role_cannot_be_mass_assigned(): void
+    {
+        $user = User::create([
+            'first_name' => 'Mass',
+            'last_name' => 'Assign',
+            'email' => 'mass@example.com',
+            'password' => 'password123',
+            'role' => UserRole::ADMIN->value,
+        ]);
+
+        $this->assertSame(UserRole::CUSTOMER, $user->fresh()->role);
+    }
+
     public function test_registration_fails_if_email_is_not_unique(): void
     {
         User::factory()->create([
@@ -68,7 +96,6 @@ class AuthTest extends TestCase
             'email' => 'duplicate@example.com',
             'password' => 'password123',
             'password_confirmation' => 'password123',
-            'role' => UserRole::CUSTOMER->value,
         ]);
 
         $response->assertStatus(422)
@@ -364,7 +391,7 @@ class AuthTest extends TestCase
                 'message' => 'تم إرسال رابط التفعيل إلى بريدك الإلكتروني',
             ]);
 
-        Notification::assertSentTo($user, VerifyEmail::class);
+        Notification::assertSentTo($user, QueuedVerifyEmail::class);
     }
 
     public function test_requesting_verification_email_when_already_verified_returns_400(): void
@@ -401,7 +428,7 @@ class AuthTest extends TestCase
                 'message' => 'إذا كان البريد الإلكتروني مسجلاً لدينا، فقد تم إرسال رابط استعادة كلمة المرور إليه.',
             ]);
 
-        Notification::assertSentTo($user, ResetPassword::class);
+        Notification::assertSentTo($user, QueuedResetPassword::class);
     }
 
     public function test_forgot_password_does_not_reveal_whether_the_email_exists(): void
@@ -428,7 +455,7 @@ class AuthTest extends TestCase
 
         $this->postJson('/api/v1/auth/forgot-password', ['email' => $user->email])->assertStatus(200);
 
-        Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
+        Notification::assertSentTo($user, QueuedResetPassword::class, function ($notification) use ($user) {
             $url = $notification->toMail($user)->actionUrl;
 
             $this->assertStringContainsString('/api/v1/auth/reset-password/' . $notification->token, $url);

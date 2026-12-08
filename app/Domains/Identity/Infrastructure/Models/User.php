@@ -3,6 +3,8 @@
 namespace App\Domains\Identity\Infrastructure\Models;
 
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Domains\Identity\Application\Notifications\QueuedResetPassword;
+use App\Domains\Identity\Application\Notifications\QueuedVerifyEmail;
 
 use App\Domains\Identity\Domain\Enums\UserRole;
 use App\Domains\Cart\Infrastructure\Models\Cart;
@@ -27,7 +29,6 @@ class User extends Authenticatable implements MustVerifyEmail
         'last_name',
         'email',
         'password',
-        'role',
     ];
 
     protected $hidden = [
@@ -53,6 +54,16 @@ class User extends Authenticatable implements MustVerifyEmail
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new QueuedVerifyEmail());
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new QueuedResetPassword($token));
     }
 
     public function isAdmin(): bool

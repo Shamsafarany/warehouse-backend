@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Domains\Identity\Presentation\Http\Requests;
+
+use App\Domains\Identity\Domain\Enums\UserRole;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class AdminCreateUserRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'first_name' => ['required', 'string', 'max:255'],
+            'last_name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'role' => ['required', Rule::enum(UserRole::class)],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'first_name.required' => 'حقل الاسم الأول إجباري.',
+            'last_name.required' => 'حقل الاسم الأخير إجباري.',
+            'email.required' => 'حقل البريد الإلكتروني إجباري.',
+            'email.email' => 'صيغة البريد الإلكتروني غير صالحة.',
+            'email.unique' => 'البريد الإلكتروني مستخدم مسبقاً.',
+            'password.required' => 'حقل كلمة المرور إجباري.',
+            'password.min' => 'يجب أن تكون كلمة المرور 8 أحرف على الأقل.',
+            'password.confirmed' => 'تأكيد كلمة المرور غير متطابق.',
+            'role.required' => 'حقل الدور إجباري.',
+            'role.enum' => 'الدور المحدد غير صالح، يجب أن يكون إما admin أو customer.',
+        ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'first_name' => strip_tags(trim((string) $this->first_name)),
+            'last_name' => strip_tags(trim((string) $this->last_name)),
+            'email' => strtolower(trim((string) $this->email)),
+        ]);
+    }
+}

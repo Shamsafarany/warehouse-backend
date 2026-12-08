@@ -23,14 +23,13 @@ class AuthOpenApi
                     new OA\Property(property: "last_name", type: "string", example: "Al Safarany"),
                     new OA\Property(property: "email", type: "string", format: "email", example: "sham@example.com"),
                     new OA\Property(property: "password", type: "string", format: "password", example: "password123"),
-                    new OA\Property(property: "password_confirmation", type: "string", format: "password", example: "password123"),
-                    new OA\Property(property: "role", type: "string", enum: ["admin", "customer"], example: "customer")
+                    new OA\Property(property: "password_confirmation", type: "string", format: "password", example: "password123")
                 ]
             )
         ),
         responses: [
-            new OA\Response(response: 201, description: "User registered successfully"),
-            new OA\Response(response: 422, description: "Validation error"),
+            new OA\Response(response: 201, description: "User registered successfully. The role is always customer"),
+            new OA\Response(response: 422, description: "Validation error. Sending a role field is rejected"),
             new OA\Response(response: 429, description: "Too many requests")
         ]
     )]

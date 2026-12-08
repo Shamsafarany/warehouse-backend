@@ -23,7 +23,7 @@ class RegisterRequest extends FormRequest
             'last_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'role' => ['sometimes', Rule::enum(UserRole::class)],
+            'role' => ['prohibited'],
         ];
     }
 
@@ -38,7 +38,7 @@ class RegisterRequest extends FormRequest
             'password.required' => 'حقل كلمة المرور إجباري.',
             'password.min' => 'يجب أن تكون كلمة المرور 8 أحرف على الأقل.',
             'password.confirmed' => 'تأكيد كلمة المرور غير متطابق.',
-            'role.in' => 'الدور المحدد غير صالح، يجب أن يكون إما admin أو customer.',
+            'role.prohibited' => 'لا يمكن تحديد الدور عند التسجيل.',
         ];
     }
 

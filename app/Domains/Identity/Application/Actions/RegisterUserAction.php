@@ -11,13 +11,14 @@ class RegisterUserAction
 {
     public function execute(array $data): array
     {
-        $user = User::create([
+        $user = new User([
             'first_name' => $data['first_name'],
             'last_name' => $data['last_name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
-            'role' => $data['role'] ?? UserRole::CUSTOMER->value,
         ]);
+        $user->role = UserRole::CUSTOMER;
+        $user->save();
 
         event(new Registered($user));
 
