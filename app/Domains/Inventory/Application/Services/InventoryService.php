@@ -18,8 +18,9 @@ class InventoryService
 
     public function paginate(int $perPage = 15): LengthAwarePaginator
     {
-        return Inventory::with(['product', 'stockMovements'])
+        return Inventory::with(['product'])
             ->latest()
+            ->withCount(['stockMovements'])
             ->paginate($perPage);
     }
     

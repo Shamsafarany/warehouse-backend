@@ -11,6 +11,7 @@ use App\Domains\Catalog\Policies\ProductPolicy;
 use App\Domains\Inventory\Infrastructure\Models\Inventory;
 use App\Domains\Inventory\Policies\InventoryPolicy;
 use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -80,5 +81,7 @@ class AppServiceProvider extends ServiceProvider
         $gate->policy(Inventory::class, InventoryPolicy::class);
         $gate->policy(Category::class, CategoryPolicy::class);
         $gate->policy(Product::class, ProductPolicy::class);
+
+        Model::preventLazyLoading(! app()->isProduction());
     }
 }
