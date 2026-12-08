@@ -3,30 +3,29 @@
 namespace App\Domains\Identity\Presentation\Http\Controllers;
 
 use App\Domains\Identity\Application\Actions\DeleteUserAccountAction;
-use App\Http\Controllers\Controller;
-use App\Http\Controllers\Concerns\ApiResponse;
-use App\Domains\Identity\Presentation\Http\Requests\RegisterRequest;
-use App\Domains\Identity\Presentation\Http\Requests\LoginRequest;
-use App\Domains\Identity\Infrastructure\Models\User;
-use App\Domains\Identity\Presentation\Http\Resources\UserResource;
-use App\Domains\Identity\Application\Actions\RegisterUserAction;
 use App\Domains\Identity\Application\Actions\LoginUserAction;
 use App\Domains\Identity\Application\Actions\LogoutUserAction;
 use App\Domains\Identity\Application\Actions\RefreshTokenAction;
+use App\Domains\Identity\Application\Actions\RegisterUserAction;
+use App\Domains\Identity\Application\Actions\ResetUserPasswordAction;
+use App\Domains\Identity\Application\Actions\SendEmailVerificationAction;
+use App\Domains\Identity\Application\Actions\SendPasswordResetLinkAction;
 use App\Domains\Identity\Application\Actions\UpdateUserPasswordAction;
 use App\Domains\Identity\Application\Actions\UpdateUserProfileAction;
+use App\Domains\Identity\Application\Actions\VerifyUserEmailAction;
+use App\Domains\Identity\Presentation\Http\Requests\ForgotPasswordRequest;
+use App\Domains\Identity\Presentation\Http\Requests\LoginRequest;
+use App\Domains\Identity\Presentation\Http\Requests\RegisterRequest;
+use App\Domains\Identity\Presentation\Http\Requests\ResetPasswordRequest;
 use App\Domains\Identity\Presentation\Http\Requests\UpdatePasswordRequest;
 use App\Domains\Identity\Presentation\Http\Requests\UpdateProfileRequest;
-use Illuminate\Auth\Events\Verified;
-use Illuminate\Http\Request;
+use App\Domains\Identity\Presentation\Http\Resources\UserResource;
+use App\Http\Controllers\Concerns\ApiResponse;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Password;
-use Illuminate\Auth\Events\PasswordReset;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Hash;
-use App\Domains\Identity\Presentation\Http\Requests\ForgotPasswordRequest;
-use App\Domains\Identity\Presentation\Http\Requests\ResetPasswordRequest;
 
 class AuthController extends Controller
 {
@@ -61,7 +60,7 @@ class AuthController extends Controller
 
     public function logout(Request $request, LogoutUserAction $action): JsonResponse
     {
-        $action->execute($request);
+        $action->execute($request->user());
 
         return $this->successResponse(
             null,
@@ -119,41 +118,19 @@ class AuthController extends Controller
         );
     }
 
-    public function verifyEmail(string $id, string $hash): JsonResponse
+    public function verifyEmail(string $id, string $hash, VerifyUserEmailAction $action): JsonResponse
     {
-        $user = User::findOrFail($id);
-
-        if (! hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
-            return $this->errorResponse('رابط التحقق غير صالح.', 422);
-        }
-
-        if ($user->hasVerifiedEmail()) {
-            return $this->successResponse(
-                null,
-                'البريد الإلكتروني مفعل مسبقاً'
-            );
-        }
-
-        $user->markEmailAsVerified();
-
-        event(new Verified($user));
+        $newlyVerified = $action->execute($id, $hash);
 
         return $this->successResponse(
             null,
-            'تم تفعيل البريد الإلكتروني بنجاح'
+            $newlyVerified ? 'تم تفعيل البريد الإلكتروني بنجاح' : 'البريد الإلكتروني مفعل مسبقاً'
         );
     }
 
-    public function sendVerificationEmail(Request $request): JsonResponse
+    public function sendVerificationEmail(Request $request, SendEmailVerificationAction $action): JsonResponse
     {
-        if ($request->user()->hasVerifiedEmail()) {
-            return $this->errorResponse(
-                'البريد الإلكتروني مفعل مسبقاً',
-                Response::HTTP_BAD_REQUEST
-            );
-        }
-
-        $request->user()->sendEmailVerificationNotification();
+        $action->execute($request->user());
 
         return $this->successResponse(
             null,
@@ -161,49 +138,35 @@ class AuthController extends Controller
         );
     }
 
-    public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
+    public function forgotPassword(ForgotPasswordRequest $request, SendPasswordResetLinkAction $action): JsonResponse
     {
-        // Send the password reset link using Laravel's password broker
-        $status = Password::sendResetLink($request->only('email'));
+        $action->execute($request->validated('email'));
 
-        if ($status === Password::RESET_LINK_SENT) {
-            return $this->successResponse(
-                null,
-                'تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني.'
-            );
-        }
-
-        return $this->errorResponse(
-            'فشل في إرسال رابط استعادة كلمة المرور.',
-            Response::HTTP_BAD_REQUEST
+        return $this->successResponse(
+            null,
+            'إذا كان البريد الإلكتروني مسجلاً لدينا، فقد تم إرسال رابط استعادة كلمة المرور إليه.'
         );
     }
 
-    public function resetPassword(ResetPasswordRequest $request): JsonResponse
+    public function redirectToResetPasswordPage(Request $request, string $token): RedirectResponse
     {
-        $status = Password::reset(
-            $request->only('email', 'password', 'password_confirmation', 'token'),
-            function ($user, $password) {
-                $user->forceFill([
-                    'password' => Hash::make($password)
-                ])->setRememberToken(Str::random(60));
-                
-                $user->save();
+        $query = http_build_query([
+            'token' => $token,
+            'email' => $request->query('email'),
+        ]);
 
-                event(new PasswordReset($user));
-            }
+        return redirect()->away(
+            rtrim(config('app.frontend_url'), '/') . '/reset-password?' . $query
         );
+    }
 
-        if ($status === Password::PASSWORD_RESET) {
-            return $this->successResponse(
-                null,
-                'تم تغيير كلمة المرور بنجاح.'
-            );
-        }
+    public function resetPassword(ResetPasswordRequest $request, ResetUserPasswordAction $action): JsonResponse
+    {
+        $action->execute($request->validated());
 
-        return $this->errorResponse(
-            'رمز استعادة كلمة المرور غير صالح أو منتهي الصلاحية.',
-            Response::HTTP_BAD_REQUEST
+        return $this->successResponse(
+            null,
+            'تم تغيير كلمة المرور بنجاح.'
         );
     }
 }

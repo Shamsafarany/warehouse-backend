@@ -18,6 +18,7 @@ Route::prefix('v1')->group(function () {
         Route::post('register', [AuthController::class, 'register'])->name('auth.register');
         Route::post('login', [AuthController::class, 'login'])->name('auth.login');
         Route::post('forgot-password', [AuthController::class, 'forgotPassword'])->name('password.email');
+        Route::get('reset-password/{token}', [AuthController::class, 'redirectToResetPasswordPage'])->name('password.reset');
         Route::post('reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
     });
 

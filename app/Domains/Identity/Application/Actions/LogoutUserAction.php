@@ -2,12 +2,12 @@
 
 namespace App\Domains\Identity\Application\Actions;
 
-use Illuminate\Http\Request;
+use App\Domains\Identity\Infrastructure\Models\User;
 
 class LogoutUserAction
 {
-    public function execute(Request $request): void
+    public function execute(User $user): void
     {
-        $request->user()->currentAccessToken()->delete();
+        $user->currentAccessToken()->delete();
     }
 }

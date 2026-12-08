@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -366,6 +367,24 @@ class AuthTest extends TestCase
         Notification::assertSentTo($user, VerifyEmail::class);
     }
 
+    public function test_requesting_verification_email_when_already_verified_returns_400(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/v1/auth/email/verification-notification')
+            ->assertStatus(400)
+            ->assertJson([
+                'success' => false,
+                'status_code' => 400,
+                'message' => 'البريد الإلكتروني مفعل مسبقاً',
+            ]);
+
+        Notification::assertNothingSent();
+    }
+
     public function test_user_can_request_password_reset_link(): void
     {
         \Illuminate\Support\Facades\Notification::fake();
@@ -379,8 +398,52 @@ class AuthTest extends TestCase
         $response->assertStatus(200)
             ->assertJson([
                 'success' => true,
-                'message' => 'تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني.',
+                'message' => 'إذا كان البريد الإلكتروني مسجلاً لدينا، فقد تم إرسال رابط استعادة كلمة المرور إليه.',
             ]);
+
+        Notification::assertSentTo($user, ResetPassword::class);
+    }
+
+    public function test_forgot_password_does_not_reveal_whether_the_email_exists(): void
+    {
+        Notification::fake();
+
+        $this->postJson('/api/v1/auth/forgot-password', [
+            'email' => 'nobody@example.com',
+        ])
+            ->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'message' => 'إذا كان البريد الإلكتروني مسجلاً لدينا، فقد تم إرسال رابط استعادة كلمة المرور إليه.',
+            ]);
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_reset_email_link_points_to_the_reset_password_route(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create();
+
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => $user->email])->assertStatus(200);
+
+        Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
+            $url = $notification->toMail($user)->actionUrl;
+
+            $this->assertStringContainsString('/api/v1/auth/reset-password/' . $notification->token, $url);
+            $this->assertStringContainsString('email=' . urlencode($user->email), $url);
+
+            return true;
+        });
+    }
+
+    public function test_reset_password_link_redirects_to_the_frontend_page(): void
+    {
+        config(['app.frontend_url' => 'http://frontend.test']);
+
+        $this->get('/api/v1/auth/reset-password/abc123?email=sham%40example.com')
+            ->assertRedirect('http://frontend.test/reset-password?token=abc123&email=sham%40example.com');
     }
 
     public function test_user_can_reset_password_with_valid_token(): void
@@ -401,6 +464,37 @@ class AuthTest extends TestCase
             ->assertJson([
                 'success' => true,
                 'message' => 'تم تغيير كلمة المرور بنجاح.',
+            ]);
+    }
+
+    public function test_resetting_password_revokes_existing_login_tokens(): void
+    {
+        $user = User::factory()->create();
+        $user->createToken('old-device');
+        $token = Password::broker()->createToken($user);
+
+        $this->postJson('/api/v1/auth/reset-password', [
+            'token' => $token,
+            'email' => $user->email,
+            'password' => 'NewSecurePassword123!',
+            'password_confirmation' => 'NewSecurePassword123!',
+        ])->assertStatus(200);
+
+        $this->assertSame(0, $user->tokens()->count());
+    }
+
+    public function test_reset_password_with_unknown_email_returns_generic_invalid_token_error(): void
+    {
+        $this->postJson('/api/v1/auth/reset-password', [
+            'token' => 'whatever',
+            'email' => 'nobody@example.com',
+            'password' => 'NewSecurePassword123!',
+            'password_confirmation' => 'NewSecurePassword123!',
+        ])
+            ->assertStatus(400)
+            ->assertJson([
+                'success' => false,
+                'status_code' => 400,
             ]);
     }
 

@@ -69,8 +69,21 @@ class AuthOpenApi
             )
         ),
         responses: [
-            new OA\Response(response: 200, description: "Reset link sent successfully"),
+            new OA\Response(response: 200, description: "Always returned for a valid email format, whether or not the account exists (prevents user enumeration). If the account exists, a reset link is emailed."),
             new OA\Response(response: 422, description: "Validation error"),
+            new OA\Response(response: 429, description: "Too many requests")
+        ]
+    )]
+    #[OA\Get(
+        path: "/api/v1/auth/reset-password/{token}",
+        tags: ["Identity - Authentication"],
+        summary: "Target of the link in the reset email. Redirects to the frontend reset page",
+        parameters: [
+            new OA\Parameter(name: "token", in: "path", required: true, description: "Password reset token", schema: new OA\Schema(type: "string")),
+            new OA\Parameter(name: "email", in: "query", required: false, description: "Email of the account being reset", schema: new OA\Schema(type: "string", format: "email"))
+        ],
+        responses: [
+            new OA\Response(response: 302, description: "Redirects to FRONTEND_URL/reset-password?token=...&email=..."),
             new OA\Response(response: 429, description: "Too many requests")
         ]
     )]
@@ -91,7 +104,8 @@ class AuthOpenApi
             )
         ),
         responses: [
-            new OA\Response(response: 200, description: "Password changed successfully"),
+            new OA\Response(response: 200, description: "Password changed successfully. All existing login tokens of the user are revoked"),
+            new OA\Response(response: 400, description: "Invalid or expired reset token"),
             new OA\Response(response: 422, description: "Validation error"),
             new OA\Response(response: 429, description: "Too many requests")
         ]
