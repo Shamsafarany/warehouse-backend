@@ -7,6 +7,24 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Warehouse Management System
+
+A Laravel backend for a warehouse and online store: a customer REST API (catalog, cart, orders) and an admin panel for staff. The code is split into domains under `app/Domains` (Identity, Catalog, Inventory, Cart, Order, Payment).
+
+## Admin panel
+
+The admin panel is built with [Filament](https://filamentphp.com) 5 and lives at `/admin`.
+
+- **Who can enter:** only users whose role is `admin`. Customers get a 403 and cannot sign in.
+- **Local login:** run `php artisan migrate:fresh --seed`, then sign in with `admin@example.com` and `password`. These seeded credentials are for local development only. Never seed them on a real server.
+- **What the panel covers:**
+  - **Sales:** Orders. View an order with its customer, addresses and items, change its status (only the steps the order state machine allows) or cancel it (the items go back into stock).
+  - **Catalog:** Categories and Products. Create, edit and delete.
+  - **Warehouse:** Inventory. Low stock items are highlighted, "Adjust stock" adds or removes stock with a reason, and every change appears in the stock movements table.
+  - **Administration:** Users. Create customers and admins (a verification email is sent), edit names, emails and roles, resend the verification email and delete accounts. You cannot change your own role or delete your own account.
+  - **Dashboard:** pending orders, orders today, revenue this month, low stock items, the latest orders and a low stock list with an "Adjust stock" button.
+- **Rule:** every button in the panel calls the same domain Actions as the API (for example `AdjustStockAction`), so stock locks, order rules and the stock movement log always apply.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

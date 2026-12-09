@@ -131,6 +131,13 @@ return [
     |
     */
 
-    'serializable_classes' => false,
+    'serializable_classes' => [
+        Illuminate\Pagination\LengthAwarePaginator::class,
+        Illuminate\Database\Eloquent\Collection::class,
+        App\Domains\Catalog\Infrastructure\Models\Product::class,
+        App\Domains\Catalog\Infrastructure\Models\Category::class,
+        App\Domains\Catalog\Infrastructure\Models\ProductImage::class,
+        App\Domains\Inventory\Infrastructure\Models\Inventory::class,
+    ],
 
 ];

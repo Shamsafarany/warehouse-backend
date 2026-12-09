@@ -25,4 +25,11 @@ class CatalogLoggerService
         ]);
     }
 
+    public function logCacheActivity(string $action, string $name, array $context = []): void
+    {
+        Log::channel('admin')->info("Catalog [Cache]: {$action}", $context + [
+            'cache' => $name,
+            'timestamp' => now()->toIso8601String(),
+        ]);
+    }
 }

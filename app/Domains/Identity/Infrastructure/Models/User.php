@@ -2,6 +2,9 @@
 
 namespace App\Domains\Identity\Infrastructure\Models;
 
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasName;
+use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Domains\Identity\Application\Notifications\QueuedResetPassword;
 use App\Domains\Identity\Application\Notifications\QueuedVerifyEmail;
@@ -20,7 +23,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 
 #[UseFactory(UserFactory::class)]
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable implements MustVerifyEmail, FilamentUser, HasName
 {
     use HasApiTokens, HasFactory, Notifiable, HasUlids;
 
@@ -64,6 +67,16 @@ class User extends Authenticatable implements MustVerifyEmail
     public function sendPasswordResetNotification($token): void
     {
         $this->notify(new QueuedResetPassword($token));
+    }
+
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->isAdmin();
+    }
+
+    public function getFilamentName(): string
+    {
+        return $this->getFullName();
     }
 
     public function isAdmin(): bool
