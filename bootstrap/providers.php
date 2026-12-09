@@ -1,17 +1,11 @@
 <?php
 
-use App\Domains\Cart\Infrastructure\Providers\CartServiceProvider;
-use App\Domains\Catalog\Infrastructure\Providers\CatalogServiceProvider;
-use App\Domains\Identity\Infrastructure\Providers\IdentityServiceProvider;
-use App\Domains\Inventory\Infrastructure\Providers\InventoryServiceProvider;
-use App\Domains\Order\Infrastructure\Providers\OrderServiceProvider;
-use App\Providers\AppServiceProvider;
-
 return [
-    AppServiceProvider::class,
-    IdentityServiceProvider::class,
-    CatalogServiceProvider::class,
-    CartServiceProvider::class,
-    InventoryServiceProvider::class,
-    OrderServiceProvider::class,
+    App\Domains\Cart\Infrastructure\Providers\CartServiceProvider::class,
+    App\Domains\Catalog\Infrastructure\Providers\CatalogServiceProvider::class,
+    App\Domains\Identity\Infrastructure\Providers\IdentityServiceProvider::class,
+    App\Domains\Inventory\Infrastructure\Providers\InventoryServiceProvider::class,
+    App\Domains\Order\Infrastructure\Providers\OrderServiceProvider::class,
+    App\Providers\AppServiceProvider::class,
+    App\Providers\Filament\AdminPanelProvider::class,
 ];

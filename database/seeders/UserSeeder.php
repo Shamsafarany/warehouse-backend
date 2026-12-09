@@ -14,6 +14,14 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
+        // Known admin for logging in to the admin panel
+        User::factory()->create([
+            'first_name' => 'Admin',
+            'last_name' => 'User',
+            'email' => 'admin@example.com',
+            'role' => UserRole::ADMIN->value,
+        ]);
+
         // 3 Admin Users
         User::factory(3)->create([
             'role' => UserRole::ADMIN->value,
