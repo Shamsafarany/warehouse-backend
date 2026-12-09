@@ -392,6 +392,39 @@ class OrderApiTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonCount(7, 'data');
     }
+
+    public function test_cancelling_through_the_admin_status_route_returns_the_stock(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = User::factory()->create(['role' => UserRole::CUSTOMER]);
+        $product = Product::factory()->create();
+        $inventory = Inventory::factory()->create(['product_id' => $product->id, 'stock_quantity' => 8]);
+
+        $order = Order::factory()->create([
+            'user_id' => $user->id,
+            'status' => OrderStatus::PENDING,
+        ]);
+        $order->items()->create([
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'unit_price' => 100.00,
+            'quantity' => 2,
+            'subtotal' => 200.00,
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/admin/orders/{$order->id}/status", [
+                'status' => OrderStatus::CANCELLED->value,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', OrderStatus::CANCELLED->value);
+
+        $this->assertEquals(10, $inventory->fresh()->stock_quantity);
+        $this->assertDatabaseHas('stock_movements', [
+            'inventory_id' => $inventory->id,
+            'type' => 'in',
+            'quantity' => 2,
+            'reference_id' => $order->id,
+        ]);
+    }
 }
-
-
