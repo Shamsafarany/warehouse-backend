@@ -2,7 +2,6 @@
 
 namespace App\Domains\Inventory\Application\Services;
 
-use App\Domains\Catalog\Application\Actions\DeleteInventoryAction;
 use App\Domains\Inventory\Application\Actions\AdjustStockAction;
 use App\Domains\Inventory\Application\Actions\CreateInventoryAction;
 use App\Domains\Inventory\Application\Actions\UpdateInventoryAction;
@@ -19,8 +18,9 @@ class InventoryService
 
     public function paginate(int $perPage = 15): LengthAwarePaginator
     {
-        return Inventory::with(['product', 'stockMovements'])
+        return Inventory::with(['product'])
             ->latest()
+            ->withCount(['stockMovements'])
             ->paginate($perPage);
     }
     

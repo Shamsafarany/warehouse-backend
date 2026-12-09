@@ -177,6 +177,13 @@ class CategoryApiTest extends TestCase
         $response = $this->actingAs($admin)
             ->deleteJson("/api/v1/admin/categories/{$category->id}");
 
+        $response->assertStatus(422)
+            ->assertJson([
+                'success' => false,
+                'status_code' => 422,
+                'message' => 'لا يمكن حذف التصنيف لوجود منتجات مرتبطة به.',
+            ]);
+
         $this->assertDatabaseHas('categories', [
             'id' => $category->id,
         ]);

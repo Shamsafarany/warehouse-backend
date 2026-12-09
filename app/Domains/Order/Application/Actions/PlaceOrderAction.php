@@ -3,13 +3,14 @@
 namespace App\Domains\Order\Application\Actions;
 
 use App\Domains\Cart\Infrastructure\Models\Cart;
+use App\Domains\Inventory\Domain\Events\LowStockDetected;
 use App\Domains\Inventory\Infrastructure\Models\Inventory;
 use App\Domains\Inventory\Domain\Exceptions\InsufficientStockException;
 use App\Domains\Inventory\Domain\Exceptions\ProductNotAvailableException;
 use App\Domains\Identity\Infrastructure\Models\User;
 use App\Domains\Order\Domain\Enums\OrderStatus;
-use App\Domains\Order\Domain\Exceptions\EmptyCartException;
 use App\Domains\Order\Domain\Events\OrderPlaced;
+use App\Domains\Order\Domain\Exceptions\EmptyCartException;
 use App\Domains\Order\Infrastructure\Models\Order;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -19,23 +20,32 @@ class PlaceOrderAction
 {
     public function execute(User $user, array $data = []): Order
     {
-        // 1. Fetch user cart with items and products
-        $cart = Cart::with(['items.product'])->where('user_id', $user->id)->first();
-
-        // 2. Check if cart is empty
-        if (!$cart || $cart->items->isEmpty()) {
-            throw new EmptyCartException('لا يمكن إتمام الطلب، السلة فارغة.');
-        }
-
         try {
-            // 3. Begin Transaction
-            $order = DB::transaction(function () use ($user, $data, $cart) {
+            $lowStockInventories = [];
+
+            // 1. Begin Transaction
+            $order = DB::transaction(function () use ($user, $data, &$lowStockInventories) {
+                // 2. Lock the user's cart row INSIDE the transaction.
+                // A second request (e.g. a double-click) waits here until the first one commits, then finds the cart empty instead of ordering again.
+                $cart = Cart::where('user_id', $user->id)->lockForUpdate()->first();
+
+                // 3. Read items only AFTER the lock is held, so we see the latest cart
+                $cart?->load('items.product');
+
+                if (!$cart || $cart->items->isEmpty()) {
+                    throw new EmptyCartException('لا يمكن إتمام الطلب، السلة فارغة.');
+                }
+
                 $totalAmount = 0;
                 $orderItemsData = [];
                 $inventoryActions = [];
 
-                // 4. Validate products, lock inventory, and prepare snapshots
-                foreach ($cart->items as $cartItem) {
+                // 4. Validate products, lock inventory, and prepare snapshots.
+                // Lock rows in a fixed order (by product_id) so two concurrent orders
+                // can never wait on each other's locks (deadlock).
+                $sortedItems = $cart->items->sortBy('product_id');
+
+                foreach ($sortedItems as $cartItem) {
                     $product = $cartItem->product;
 
                     if (!$product) {
@@ -90,8 +100,14 @@ class PlaceOrderAction
                     $inventory = $action['inventory'];
                     $quantity = $action['quantity'];
 
+                    $stockBefore = $inventory->stock_quantity;
+
                     // Decrement stock quantity
                     $inventory->decrement('stock_quantity', $quantity);
+
+                    if ($inventory->droppedBelowThreshold($stockBefore)) {
+                        $lowStockInventories[] = $inventory;
+                    }
 
                     // Record audit stock movement
                     $inventory->stockMovements()->create([
@@ -109,7 +125,11 @@ class PlaceOrderAction
             });
 
             // 9. Dispatch Order Placed event strictly AFTER successful transaction commit
-            //event(new OrderPlaced($order));
+            event(new OrderPlaced($order));
+
+            foreach ($lowStockInventories as $inventory) {
+                event(new LowStockDetected($inventory));
+            }
 
             return $order->load('items.product');
 

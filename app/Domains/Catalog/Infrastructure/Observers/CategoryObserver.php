@@ -4,8 +4,9 @@ namespace App\Domains\Catalog\Infrastructure\Observers;
 
 use App\Domains\Catalog\Infrastructure\Services\CatalogLoggerService;
 use App\Domains\Catalog\Infrastructure\Models\Category;
+use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
-class CategoryObserver
+class CategoryObserver implements ShouldHandleEventsAfterCommit
 {
     public function __construct(protected CatalogLoggerService $logger) {}
 

@@ -58,7 +58,7 @@ class OrderOpenApi
                     properties: [
                         new OA\Property(property: "success", type: "boolean", example: false),
                         new OA\Property(property: "status_code", type: "integer", example: 422),
-                        new OA\Property(property: "message", type: "string", example: "فشل في إنشاء الطلب.")
+                        new OA\Property(property: "message", type: "string", example: "لا يمكن إتمام الطلب، السلة فارغة.")
                     ]
                 )
             )

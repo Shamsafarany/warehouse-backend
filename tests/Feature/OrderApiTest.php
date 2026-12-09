@@ -134,8 +134,14 @@ class OrderApiTest extends TestCase
         $response = $this->actingAs($user, 'sanctum')
             ->patchJson("/api/v1/orders/{$order->id}/cancel");
 
-        // Fails with server exception when inventory resource is missing in action
-        $response->assertStatus(500);
+        // Unexpected error: generic 500, and the internal error text is NOT leaked
+        $response->assertStatus(500)
+            ->assertJson([
+                'success' => false,
+                'status_code' => 500,
+                'message' => 'حدث خطأ غير متوقع في الخادم.',
+            ]);
+        $this->assertStringNotContainsString('Inventory not found', $response->getContent());
         $this->assertEquals(OrderStatus::PENDING, $order->fresh()->status);
     }
 
@@ -174,7 +180,8 @@ class OrderApiTest extends TestCase
             ]);
 
         $response->assertStatus(422)
-            ->assertJsonPath('success', false);
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('status_code', 422);
     }
 
     public function test_non_admin_cannot_change_status(): void
@@ -242,7 +249,8 @@ class OrderApiTest extends TestCase
         $response = $this->actingAs($user, 'sanctum')
             ->postJson('/api/v1/orders');
 
-        $response->assertStatus(409);
+        $response->assertStatus(422)
+            ->assertJsonPath('success', false);
 
         // Verify atomicity: stock is untouched and no order was created
         $this->assertEquals(1, $inventory->fresh()->stock_quantity);
@@ -265,6 +273,26 @@ class OrderApiTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.total_amount', '200.00') // Use string format for decimals
             ->assertJsonPath('data.status', OrderStatus::PENDING->value);
+    }
+
+    public function test_placing_the_same_order_twice_creates_only_one_order(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::CUSTOMER]);
+        $product = Product::factory()->create(['is_active' => true, 'price' => 100.00]);
+        $inventory = Inventory::factory()->create(['product_id' => $product->id, 'stock_quantity' => 10]);
+
+        $cart = Cart::factory()->create(['user_id' => $user->id]);
+        $cart->items()->create(['product_id' => $product->id, 'quantity' => 2]);
+
+        // First request (e.g. the user's first click)
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/orders')->assertStatus(201);
+
+        // Second request (the double-click) must be rejected: the cart is empty now
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/orders')->assertStatus(422);
+
+        $this->assertSame(1, Order::where('user_id', $user->id)->count());
+        // Stock was reduced once (10 - 2), not twice
+        $this->assertSame(8, $inventory->fresh()->stock_quantity);
     }
 
     public function test_price_calculation_uses_server_pricing(): void

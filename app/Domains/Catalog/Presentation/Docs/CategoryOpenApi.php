@@ -133,7 +133,7 @@ class CategoryOpenApi
             new OA\Response(response: 401, description: "Unauthenticated"),
             new OA\Response(response: 403, description: "Forbidden - Admin access required"),
             new OA\Response(response: 404, description: "Category not found"),
-            new OA\Response(response: 409, description: "Conflict - Can't delete category because it contains products")
+            new OA\Response(response: 422, description: "Unprocessable Entity - Cannot delete a category that contains products")
         ]
     )]
     public function definitions()

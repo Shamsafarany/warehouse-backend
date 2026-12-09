@@ -124,17 +124,16 @@ class InventoryOpenApi
             new OA\Response(response: 403, description: "Forbidden - Admin access required"),
             new OA\Response(response: 404, description: "Inventory not found"),
             new OA\Response(
-                response: 409, 
-                description: "Conflict - Insufficient stock for 'out' adjustment",
+                response: 422, 
+                description: "Unprocessable Entity - Validation error, or insufficient stock for 'out' adjustment",
                 content: new OA\JsonContent(
                     properties: [
                         new OA\Property(property: "success", type: "boolean", example: false),
-                        new OA\Property(property: "status_code", type: "integer", example: 409),
+                        new OA\Property(property: "status_code", type: "integer", example: 422),
                         new OA\Property(property: "message", type: "string", example: "لا يمكن إخراج كمية أكبر من المخزون المتاح.")
                     ]
                 )
-            ),
-            new OA\Response(response: 422, description: "Validation error")
+            )
         ]
     )]
     #[OA\Get(

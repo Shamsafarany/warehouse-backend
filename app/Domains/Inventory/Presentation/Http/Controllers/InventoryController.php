@@ -21,53 +21,32 @@ class InventoryController extends Controller
 
     public function index(): JsonResponse
     {
-        try {
-            $inventories = $this->inventoryService->paginate();
+        $inventories = $this->inventoryService->paginate();
 
-            return $this->successResponse(
-                new InventoryCollection($inventories),
-                'تم استرجاع قائمة المخزون بنجاح'
-            );
-        } catch (\Exception $e) {
-            return $this->errorResponse(
-                'فشل في استرجاع المخزون: ' . $e->getMessage(),
-                Response::HTTP_INTERNAL_SERVER_ERROR
-            );
-        }
+        return $this->successResponse(
+            new InventoryCollection($inventories),
+            'تم استرجاع قائمة المخزون بنجاح'
+        );
     }
 
     public function show(Inventory $inventory): JsonResponse
     {
-        try {
-            $inventory->load(['product', 'stockMovements']);
+        $inventory->load(['product', 'stockMovements']);
 
-            return $this->successResponse(
-                new InventoryResource($inventory),
-                'تم استرجاع تفاصيل المخزون بنجاح'
-            );
-        } catch (\Exception $e) {
-            return $this->errorResponse(
-                'فشل في استرجاع تفاصيل المخزون: ' . $e->getMessage(),
-                Response::HTTP_INTERNAL_SERVER_ERROR
-            );
-        }
+        return $this->successResponse(
+            new InventoryResource($inventory),
+            'تم استرجاع تفاصيل المخزون بنجاح'
+        );
     }
 
     public function update(UpdateInventoryRequest $request, Inventory $inventory): JsonResponse
     {
-        try {
-            $updatedInventory = $this->inventoryService->update($inventory, $request->validated());
+        $updatedInventory = $this->inventoryService->update($inventory, $request->validated());
 
-            return $this->successResponse(
-                new InventoryResource($updatedInventory),
-                'تم تحديث المخزون بنجاح'
-            );
-        } catch (\Exception $e) {
-            return $this->errorResponse(
-                'فشل في تحديث المخزون: ' . $e->getMessage(),
-                Response::HTTP_BAD_REQUEST
-            );
-        }
+        return $this->successResponse(
+            new InventoryResource($updatedInventory),
+            'تم تحديث المخزون بنجاح'
+        );
     }
 
     public function adjust(StoreStockAdjustRequest $request, 

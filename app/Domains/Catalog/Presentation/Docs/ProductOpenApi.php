@@ -122,7 +122,7 @@ class ProductOpenApi
             new OA\Response(response: 401, description: "Unauthenticated"),
             new OA\Response(response: 403, description: "Forbidden - Admin access required"),
             new OA\Response(response: 404, description: "Product not found"),
-            new OA\Response(response: 409, description: "Conflict - Cannot delete product linked to active orders")
+            new OA\Response(response: 422, description: "Unprocessable Entity - Cannot delete a product that is linked to orders")
         ]
     )]
     public function definitions()

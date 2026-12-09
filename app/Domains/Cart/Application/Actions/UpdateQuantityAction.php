@@ -23,7 +23,7 @@ class UpdateQuantityAction
                 $inventory = Inventory::where('product_id', $cartItem->product_id)->lockForUpdate()->firstOrFail();
 
                 if ($inventory->stock_quantity < $newQuantity) {
-                    throw new InsufficientStockException('The requested quantity exceeds available stock.');
+                    throw new InsufficientStockException('الكمية المطلوبة تتجاوز المخزون المتاح.');
                 }
 
                 $cartItem->update(['quantity' => $newQuantity]);

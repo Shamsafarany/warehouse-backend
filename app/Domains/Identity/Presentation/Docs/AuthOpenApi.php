@@ -23,14 +23,13 @@ class AuthOpenApi
                     new OA\Property(property: "last_name", type: "string", example: "Al Safarany"),
                     new OA\Property(property: "email", type: "string", format: "email", example: "sham@example.com"),
                     new OA\Property(property: "password", type: "string", format: "password", example: "password123"),
-                    new OA\Property(property: "password_confirmation", type: "string", format: "password", example: "password123"),
-                    new OA\Property(property: "role", type: "string", enum: ["admin", "customer"], example: "customer")
+                    new OA\Property(property: "password_confirmation", type: "string", format: "password", example: "password123")
                 ]
             )
         ),
         responses: [
-            new OA\Response(response: 201, description: "User registered successfully"),
-            new OA\Response(response: 422, description: "Validation error"),
+            new OA\Response(response: 201, description: "User registered successfully. The role is always customer"),
+            new OA\Response(response: 422, description: "Validation error. Sending a role field is rejected"),
             new OA\Response(response: 429, description: "Too many requests")
         ]
     )]
@@ -50,7 +49,7 @@ class AuthOpenApi
         ),
         responses: [
             new OA\Response(response: 200, description: "Logged in successfully"),
-            new OA\Response(response: 401, description: "Invalid credentials"),
+            new OA\Response(response: 401, description: "Invalid credentials (message: بيانات الدخول غير صحيحة.)"),
             new OA\Response(response: 422, description: "Validation error"),
             new OA\Response(response: 429, description: "Too many requests")
         ]
@@ -69,8 +68,21 @@ class AuthOpenApi
             )
         ),
         responses: [
-            new OA\Response(response: 200, description: "Reset link sent successfully"),
+            new OA\Response(response: 200, description: "Always returned for a valid email format, whether or not the account exists (prevents user enumeration). If the account exists, a reset link is emailed."),
             new OA\Response(response: 422, description: "Validation error"),
+            new OA\Response(response: 429, description: "Too many requests")
+        ]
+    )]
+    #[OA\Get(
+        path: "/api/v1/auth/reset-password/{token}",
+        tags: ["Identity - Authentication"],
+        summary: "Target of the link in the reset email. Redirects to the frontend reset page",
+        parameters: [
+            new OA\Parameter(name: "token", in: "path", required: true, description: "Password reset token", schema: new OA\Schema(type: "string")),
+            new OA\Parameter(name: "email", in: "query", required: false, description: "Email of the account being reset", schema: new OA\Schema(type: "string", format: "email"))
+        ],
+        responses: [
+            new OA\Response(response: 302, description: "Redirects to FRONTEND_URL/reset-password?token=...&email=..."),
             new OA\Response(response: 429, description: "Too many requests")
         ]
     )]
@@ -91,7 +103,8 @@ class AuthOpenApi
             )
         ),
         responses: [
-            new OA\Response(response: 200, description: "Password changed successfully"),
+            new OA\Response(response: 200, description: "Password changed successfully. All existing login tokens of the user are revoked"),
+            new OA\Response(response: 400, description: "Invalid or expired reset token"),
             new OA\Response(response: 422, description: "Validation error"),
             new OA\Response(response: 429, description: "Too many requests")
         ]
@@ -174,12 +187,14 @@ class AuthOpenApi
         tags: ["Identity - Authentication"],
         summary: "Verify user email address via signed URL",
         parameters: [
-            new OA\Parameter(name: "id", in: "path", required: true, description: "User ID", schema: new OA\Schema(type: "integer")),
+            new OA\Parameter(name: "id", in: "path", required: true, description: "User ID", schema: new OA\Schema(type: "string")),
             new OA\Parameter(name: "hash", in: "path", required: true, description: "Email verification hash", schema: new OA\Schema(type: "string"))
         ],
         responses: [
-            new OA\Response(response: 200, description: "Email verified successfully"),
-            new OA\Response(response: 400, description: "Invalid or expired signature")
+            new OA\Response(response: 200, description: "Email verified successfully (or already verified)"),
+            new OA\Response(response: 403, description: "Invalid or expired signature"),
+            new OA\Response(response: 404, description: "User not found"),
+            new OA\Response(response: 422, description: "Verification hash does not match the user's email")
         ]
     )]
     #[OA\Post(

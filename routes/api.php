@@ -4,6 +4,7 @@ use App\Domains\Cart\Presentation\Http\Controllers\CartController;
 use App\Domains\Catalog\Presentation\Http\Controllers\CategoryController;
 use App\Domains\Catalog\Presentation\Http\Controllers\ProductController;
 use App\Domains\Identity\Presentation\Http\Controllers\AuthController;
+use App\Domains\Identity\Presentation\Http\Controllers\UserManagementController;
 use App\Domains\Inventory\Presentation\Http\Controllers\InventoryController;
 use App\Domains\Inventory\Presentation\Http\Controllers\StockMovementController;
 use App\Domains\Order\Presentation\Http\Controllers\OrderController;
@@ -18,6 +19,7 @@ Route::prefix('v1')->group(function () {
         Route::post('register', [AuthController::class, 'register'])->name('auth.register');
         Route::post('login', [AuthController::class, 'login'])->name('auth.login');
         Route::post('forgot-password', [AuthController::class, 'forgotPassword'])->name('password.email');
+        Route::get('reset-password/{token}', [AuthController::class, 'redirectToResetPasswordPage'])->name('password.reset');
         Route::post('reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
     });
 
@@ -63,6 +65,8 @@ Route::prefix('v1')->group(function () {
     // 5. Admin Management Routes (Sanctum + Admin)
     // ==========================================
     Route::prefix('admin')->middleware(['auth:sanctum', 'admin'])->group(function () {
+
+        Route::post('users', [UserManagementController::class, 'store'])->name('admin.users.store');
 
         Route::post('categories', [CategoryController::class, 'store'])->name('admin.categories.store');
         Route::patch('categories/{category}', [CategoryController::class, 'update'])->name('admin.categories.update');

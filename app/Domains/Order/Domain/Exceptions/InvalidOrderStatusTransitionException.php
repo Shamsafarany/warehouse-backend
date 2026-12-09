@@ -2,28 +2,12 @@
 
 namespace App\Domains\Order\Domain\Exceptions;
 
-use RuntimeException;
-use Symfony\Component\HttpFoundation\Response;
+use App\Domains\Shared\Domain\Exceptions\BusinessRuleException;
 
-class InvalidOrderStatusTransitionException extends RuntimeException
+class InvalidOrderStatusTransitionException extends BusinessRuleException
 {
-    public function __construct(string|object $fromOrMessage, ?string $toStatus = null, ?string $customMessage = null)
+    public function __construct(string $message = 'لا يمكن تغيير حالة الطلب إلى الحالة المطلوبة.')
     {
-        if ($toStatus === null) {
-            $message = $fromOrMessage;
-        } else {
-
-            $message = $customMessage ?? "لا يمكن تغيير حالة الطلب من '{$fromOrMessage}' إلى '{$toStatus}'.";
-        }
-        
         parent::__construct($message);
-    }
-
-    public function render($request)
-    {
-        return response()->json([
-            'success' => false,
-            'message' => $this->getMessage(),
-        ], Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 }

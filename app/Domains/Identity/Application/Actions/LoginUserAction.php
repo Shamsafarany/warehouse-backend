@@ -4,7 +4,7 @@ namespace App\Domains\Identity\Application\Actions;
 
 use App\Domains\Identity\Infrastructure\Models\User;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
+use App\Domains\Identity\Domain\Exceptions\InvalidCredentialsException;
 
 class LoginUserAction
 {
@@ -13,9 +13,7 @@ class LoginUserAction
         $user = User::where('email', $credentials['email'])->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
-            throw ValidationException::withMessages([
-                'email' => ['بيانات الدخول غير صحيحة.'],
-            ]);
+            throw new InvalidCredentialsException();
         }
 
         $user->update([

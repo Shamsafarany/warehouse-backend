@@ -4,8 +4,9 @@ namespace App\Domains\Order\Infrastructure\Observers;
 
 use App\Domains\Order\Infrastructure\Models\Order;
 use App\Domains\Order\Infrastructure\Services\OrderLoggerService;
+use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
-class OrderObserver
+class OrderObserver implements ShouldHandleEventsAfterCommit
 {
     public function __construct(protected OrderLoggerService $loggerService) {}
 
@@ -17,9 +18,9 @@ class OrderObserver
     public function updated(Order $order): void
     {
         // Check if the status attribute was modified
-        if ($order->isDirty('status')) {
-            $oldStatus = $order->getOriginal('status')?->value ?? $order->getOriginal('status');
-            $newStatus = $order->status?->value ?? $order->status;
+        if ($order->wasChanged('status')) {
+            $oldStatus = $order->getPrevious()['status'];
+            $newStatus = $order->status->value;
 
             $this->loggerService->logStatusChanged($order, $oldStatus, $newStatus);
 

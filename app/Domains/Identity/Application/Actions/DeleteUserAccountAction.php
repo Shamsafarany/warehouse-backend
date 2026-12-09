@@ -2,12 +2,12 @@
 
 namespace App\Domains\Identity\Application\Actions;
 
-use App\Domains\Identity\Infrastructure\Models\User as ModelsUser;
+use App\Domains\Identity\Infrastructure\Models\User;
 
 
 class DeleteUserAccountAction
 {
-    public function execute(ModelsUser $user): void
+    public function execute(User $user): void
     {
         $user->tokens()->delete();
         
