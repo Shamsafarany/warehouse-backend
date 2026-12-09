@@ -4,8 +4,9 @@ namespace App\Domains\Identity\Infrastructure\Observers;
 
 use App\Domains\Identity\Infrastructure\Models\User;
 use App\Domains\Identity\Infrastructure\Services\AuthLoggerService;
+use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
-class UserObserver
+class UserObserver implements ShouldHandleEventsAfterCommit
 {
     public function __construct(protected AuthLoggerService $authLogger) {}
     /**
@@ -22,12 +23,12 @@ class UserObserver
     public function updated(User $user): void
     {
         // Check if the password was changed
-        if ($user->isDirty('password')) {
+        if ($user->wasChanged('password')) {
             $this->authLogger->logPasswordUpdate($user);
         }
 
         // Check if other profile details changed
-        if ($user->isDirty(['first_name', 'last_name', 'email'])) {
+        if ($user->wasChanged(['first_name', 'last_name', 'email'])) {
             $this->authLogger->logProfileUpdate($user);
         }
     }

@@ -3,11 +3,13 @@
 namespace App\Domains\Order\Application\Actions;
 
 use App\Domains\Cart\Infrastructure\Models\Cart;
+use App\Domains\Inventory\Domain\Events\LowStockDetected;
 use App\Domains\Inventory\Infrastructure\Models\Inventory;
 use App\Domains\Inventory\Domain\Exceptions\InsufficientStockException;
 use App\Domains\Inventory\Domain\Exceptions\ProductNotAvailableException;
 use App\Domains\Identity\Infrastructure\Models\User;
 use App\Domains\Order\Domain\Enums\OrderStatus;
+use App\Domains\Order\Domain\Events\OrderPlaced;
 use App\Domains\Order\Domain\Exceptions\EmptyCartException;
 use App\Domains\Order\Infrastructure\Models\Order;
 use Illuminate\Support\Facades\DB;
@@ -19,8 +21,10 @@ class PlaceOrderAction
     public function execute(User $user, array $data = []): Order
     {
         try {
+            $lowStockInventories = [];
+
             // 1. Begin Transaction
-            $order = DB::transaction(function () use ($user, $data) {
+            $order = DB::transaction(function () use ($user, $data, &$lowStockInventories) {
                 // 2. Lock the user's cart row INSIDE the transaction.
                 // A second request (e.g. a double-click) waits here until the first one commits, then finds the cart empty instead of ordering again.
                 $cart = Cart::where('user_id', $user->id)->lockForUpdate()->first();
@@ -96,8 +100,14 @@ class PlaceOrderAction
                     $inventory = $action['inventory'];
                     $quantity = $action['quantity'];
 
+                    $stockBefore = $inventory->stock_quantity;
+
                     // Decrement stock quantity
                     $inventory->decrement('stock_quantity', $quantity);
+
+                    if ($inventory->droppedBelowThreshold($stockBefore)) {
+                        $lowStockInventories[] = $inventory;
+                    }
 
                     // Record audit stock movement
                     $inventory->stockMovements()->create([
@@ -115,7 +125,11 @@ class PlaceOrderAction
             });
 
             // 9. Dispatch Order Placed event strictly AFTER successful transaction commit
-            //event(new OrderPlaced($order));
+            event(new OrderPlaced($order));
+
+            foreach ($lowStockInventories as $inventory) {
+                event(new LowStockDetected($inventory));
+            }
 
             return $order->load('items.product');
 

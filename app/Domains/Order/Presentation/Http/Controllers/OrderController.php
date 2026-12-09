@@ -8,7 +8,7 @@ use App\Domains\Order\Application\Actions\PlaceOrderAction;
 use App\Domains\Order\Domain\Enums\OrderStatus;
 use App\Domains\Order\Infrastructure\Models\Order;
 use App\Domains\Order\Presentation\Http\Requests\ChangeStatusRequest;
-use App\Domains\order\Presentation\Http\Requests\PlaceOrderRequest;
+use App\Domains\Order\Presentation\Http\Requests\PlaceOrderRequest;
 use App\Domains\Order\Presentation\Http\Resources\OrderResource;
 use App\Http\Controllers\Concerns\ApiResponse as ConcernsApiResponse;
 use App\Domains\Order\Presentation\Http\Resources\OrderCollection;

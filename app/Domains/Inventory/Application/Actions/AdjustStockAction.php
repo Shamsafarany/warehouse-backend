@@ -2,6 +2,7 @@
 
 namespace App\Domains\Inventory\Application\Actions;
 
+use App\Domains\Inventory\Domain\Events\LowStockDetected;
 use App\Domains\Inventory\Domain\Exceptions\InsufficientStockException;
 use App\Domains\Inventory\Infrastructure\Models\Inventory;
 use Illuminate\Support\Facades\Gate;
@@ -29,6 +30,10 @@ class AdjustStockAction
             }
 
             $inventory->update(['stock_quantity' => $newStock,]);
+
+            if ($inventory->droppedBelowThreshold($currentStock)) {
+                event(new LowStockDetected($inventory));
+            }
 
             $inventory->stockMovements()->create([
                 'type' => $type,

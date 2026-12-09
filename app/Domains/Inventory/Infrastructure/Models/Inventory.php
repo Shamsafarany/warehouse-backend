@@ -20,6 +20,7 @@ class Inventory extends Model
         'product_id',
         'stock_quantity',
         'reserved_quantity',
+        'low_stock_threshold',
     ];
 
     protected function casts(): array
@@ -27,6 +28,7 @@ class Inventory extends Model
         return [
             'stock_quantity' => 'integer',
             'reserved_quantity' => 'integer',
+            'low_stock_threshold' => 'integer',
         ];
     }
 
@@ -38,5 +40,11 @@ class Inventory extends Model
     public function stockMovements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
+    }
+
+    public function droppedBelowThreshold(int $stockBefore): bool
+    {
+        return $stockBefore >= $this->low_stock_threshold
+            && $this->stock_quantity < $this->low_stock_threshold;
     }
 }

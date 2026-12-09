@@ -17,6 +17,17 @@ class InventoryLoggerService
         ]);
     }
 
+    public function logLowStock($inventory): void
+    {
+        Log::channel('admin')->warning('Inventory: Stock dropped below the low stock threshold', [
+            'inventory_id' => $inventory->id,
+            'product_id' => $inventory->product_id,
+            'stock_quantity' => $inventory->stock_quantity,
+            'low_stock_threshold' => $inventory->low_stock_threshold,
+            'timestamp' => now()->toIso8601String(),
+        ]);
+    }
+
     public function logStockMovement(string $action, $movement): void
     {
         Log::channel('admin')->warning("StockMovement: {$action}", [

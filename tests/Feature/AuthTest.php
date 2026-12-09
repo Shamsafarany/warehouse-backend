@@ -16,6 +16,8 @@ use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use App\Domains\Identity\Application\Mail\EmailVerifiedMail;
+use App\Domains\Identity\Application\Jobs\SendEmailVerifiedMailJob;
+use Illuminate\Support\Facades\Queue;
 
 class AuthTest extends TestCase
 {
@@ -323,6 +325,17 @@ class AuthTest extends TestCase
         $this->getJson($this->verificationUrlFor($user))->assertStatus(200);
 
         Mail::assertSent(EmailVerifiedMail::class, fn ($mail) => $mail->hasTo($user->email));
+    }
+
+    public function test_verifying_email_pushes_the_confirmation_mail_job_onto_the_queue(): void
+    {
+        Queue::fake();
+
+        $user = User::factory()->create(['email_verified_at' => null]);
+
+        $this->getJson($this->verificationUrlFor($user))->assertStatus(200);
+
+        Queue::assertPushed(SendEmailVerifiedMailJob::class, fn ($job) => $job->user->is($user));
     }
 
     public function test_verification_with_wrong_hash_is_rejected(): void
