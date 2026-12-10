@@ -10,13 +10,18 @@ use Illuminate\Support\Facades\DB;
 class ChangeOrderStatusAction
 {
     public function __construct(
-        protected OrderStateMachine $stateMachine
+        protected OrderStateMachine $stateMachine,
+        protected CancelOrderAction $cancelOrderAction
     ) {}
 
     public function execute(
         Order $order,
         OrderStatus $newStatus
     ): Order {
+
+        if ($newStatus === OrderStatus::CANCELLED) {
+            return $this->cancelOrderAction->execute($order);
+        }
         return DB::transaction(function () use ($order, $newStatus) {
 
             $order = Order::query()

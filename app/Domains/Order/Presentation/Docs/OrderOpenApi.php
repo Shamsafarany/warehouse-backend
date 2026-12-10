@@ -13,10 +13,17 @@ class OrderOpenApi
     #[OA\Get(
         path: "/api/v1/orders/history",
         tags: ["Orders"],
-        summary: "Get customer order history (Customer)",
+        summary: "Get and filter the customer's own order history (Customer)",
+        description: "Only the authenticated customer's orders are ever returned. Empty parameters are ignored.",
         security: [["sanctum" => []]],
         parameters: [
-            new OA\Parameter(name: "page", in: "query", required: false, schema: new OA\Schema(type: "integer", example: 1))
+            new OA\Parameter(name: "page", in: "query", required: false, description: "Page number", schema: new OA\Schema(type: "integer", example: 1, minimum: 1)),
+            new OA\Parameter(name: "status", in: "query", required: false, description: "Only orders with this status", schema: new OA\Schema(type: "string", enum: ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"])),
+            new OA\Parameter(name: "from", in: "query", required: false, description: "First day to include, YYYY-MM-DD, from 00:00:00", schema: new OA\Schema(type: "string", format: "date", example: "2026-02-01")),
+            new OA\Parameter(name: "to", in: "query", required: false, description: "Last day to include, YYYY-MM-DD, until 23:59:59. Must not be before from", schema: new OA\Schema(type: "string", format: "date", example: "2026-02-28")),
+            new OA\Parameter(name: "sort", in: "query", required: false, description: "Sort column (default created_at)", schema: new OA\Schema(type: "string", enum: ["created_at", "total_amount"])),
+            new OA\Parameter(name: "direction", in: "query", required: false, description: "Sort direction (default desc)", schema: new OA\Schema(type: "string", enum: ["asc", "desc"])),
+            new OA\Parameter(name: "per_page", in: "query", required: false, description: "Items per page (default 15)", schema: new OA\Schema(type: "integer", example: 15, minimum: 1, maximum: 100))
         ],
         responses: [
             new OA\Response(
@@ -30,7 +37,8 @@ class OrderOpenApi
                     ]
                 )
             ),
-            new OA\Response(response: 401, description: "Unauthenticated")
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 422, description: "Validation error - unknown status, invalid dates, to before from, or per_page outside 1 to 100")
         ]
     )]
     #[OA\Post(
@@ -97,7 +105,8 @@ class OrderOpenApi
     #[OA\Patch(
         path: "/api/v1/orders/{order}/cancel",
         tags: ["Orders"],
-        summary: "Cancel a pending order and restore inventory (Customer)",
+        summary: "Cancel an order and restore inventory (Customer)",
+        description: "Allowed while the order state machine permits cancelling, which is pending and confirmed. The ordered quantities are returned to stock and a stock movement is written for each item.",
         security: [["sanctum" => []]],
         parameters: [
             new OA\Parameter(
@@ -128,10 +137,19 @@ class OrderOpenApi
     #[OA\Get(
         path: "/api/v1/admin/orders",
         tags: ["Admin - Orders"],
-        summary: "List all system-wide orders (Admin Only)",
+        summary: "List, search and filter all orders (Admin Only)",
+        description: "Empty parameters are ignored.",
         security: [["sanctum" => []]],
         parameters: [
-            new OA\Parameter(name: "page", in: "query", required: false, schema: new OA\Schema(type: "integer", example: 1))
+            new OA\Parameter(name: "page", in: "query", required: false, description: "Page number", schema: new OA\Schema(type: "integer", example: 1, minimum: 1)),
+            new OA\Parameter(name: "status", in: "query", required: false, description: "Only orders with this status", schema: new OA\Schema(type: "string", enum: ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"])),
+            new OA\Parameter(name: "user_id", in: "query", required: false, description: "Only orders of this customer", schema: new OA\Schema(type: "string", format: "ulid", example: "01H4Z3ABC1234567890ABCDEFG")),
+            new OA\Parameter(name: "search", in: "query", required: false, description: "Matches the order number, or the customer email, first name or last name, case-insensitive. Maximum 100 characters", schema: new OA\Schema(type: "string", example: "alice@", maxLength: 100)),
+            new OA\Parameter(name: "from", in: "query", required: false, description: "First day to include, YYYY-MM-DD, from 00:00:00", schema: new OA\Schema(type: "string", format: "date", example: "2026-02-01")),
+            new OA\Parameter(name: "to", in: "query", required: false, description: "Last day to include, YYYY-MM-DD, until 23:59:59. Must not be before from", schema: new OA\Schema(type: "string", format: "date", example: "2026-02-28")),
+            new OA\Parameter(name: "sort", in: "query", required: false, description: "Sort column (default created_at)", schema: new OA\Schema(type: "string", enum: ["created_at", "total_amount"])),
+            new OA\Parameter(name: "direction", in: "query", required: false, description: "Sort direction (default desc)", schema: new OA\Schema(type: "string", enum: ["asc", "desc"])),
+            new OA\Parameter(name: "per_page", in: "query", required: false, description: "Items per page (default 15)", schema: new OA\Schema(type: "integer", example: 15, minimum: 1, maximum: 100))
         ],
         responses: [
             new OA\Response(
@@ -146,13 +164,15 @@ class OrderOpenApi
                 )
             ),
             new OA\Response(response: 401, description: "Unauthenticated"),
-            new OA\Response(response: 403, description: "Forbidden - Admin access required")
+            new OA\Response(response: 403, description: "Forbidden - Admin access required"),
+            new OA\Response(response: 422, description: "Validation error - unknown status or customer, invalid dates, to before from, unknown sort column, or per_page outside 1 to 100")
         ]
     )]
     #[OA\Patch(
         path: "/api/v1/admin/orders/{order}/status",
         tags: ["Admin - Orders"],
         summary: "Update order status via state machine validation (Admin Only)",
+        description: "Allowed moves: pending to confirmed or cancelled, confirmed to processing or cancelled, processing to shipped, shipped to delivered. Delivered and cancelled are final. Setting cancelled runs the same cancellation as the customer cancel route, so the stock is returned and stock movements are written.",
         security: [["sanctum" => []]],
         parameters: [
             new OA\Parameter(

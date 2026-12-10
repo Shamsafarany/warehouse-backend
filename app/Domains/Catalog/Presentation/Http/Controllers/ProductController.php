@@ -4,6 +4,7 @@ namespace App\Domains\Catalog\Presentation\Http\Controllers;
 
 use App\Domains\Catalog\Application\Services\ProductService;
 use App\Domains\Catalog\Infrastructure\Models\Product;
+use App\Domains\Catalog\Presentation\Http\Requests\ProductIndexRequest;
 use App\Domains\Catalog\Presentation\Http\Requests\StoreProductRequest;
 use App\Domains\Catalog\Presentation\Http\Requests\UpdateProductRequest;
 use App\Domains\Catalog\Presentation\Http\Resources\ProductResource;
@@ -19,9 +20,9 @@ class ProductController extends Controller
 
     public function __construct(protected ProductService $productService)
     {}
-    public function index(): JsonResponse
+    public function index(ProductIndexRequest $request): JsonResponse
     {
-        $products = $this->productService->paginate();
+        $products = $this->productService->paginate($request->validated());
 
         return $this->successResponse(
             new ProductCollection($products),

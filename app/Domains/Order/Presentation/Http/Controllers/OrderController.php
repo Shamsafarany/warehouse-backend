@@ -7,7 +7,9 @@ use App\Domains\Order\Application\Actions\ChangeOrderStatusAction;
 use App\Domains\Order\Application\Actions\PlaceOrderAction;
 use App\Domains\Order\Domain\Enums\OrderStatus;
 use App\Domains\Order\Infrastructure\Models\Order;
+use App\Domains\Order\Presentation\Http\Requests\AdminOrderIndexRequest;
 use App\Domains\Order\Presentation\Http\Requests\ChangeStatusRequest;
+use App\Domains\Order\Presentation\Http\Requests\OrderHistoryRequest;
 use App\Domains\Order\Presentation\Http\Requests\PlaceOrderRequest;
 use App\Domains\Order\Presentation\Http\Resources\OrderResource;
 use App\Http\Controllers\Concerns\ApiResponse as ConcernsApiResponse;
@@ -26,21 +28,17 @@ class OrderController
         protected PlaceOrderAction $placeOrderAction
     ) {}
 
-    public function orderHistory(Request $request): JsonResponse
+    public function orderHistory(OrderHistoryRequest $request): JsonResponse
     {
         Gate::authorize('viewAny', Order::class);
 
-        $perPage = min(
-            (int) $request->input('per_page', 15),
-            100
-        );
-
+        $filters = array_filter($request->validated(), fn ($value) => $value !== null);
 
         $orders = $request->user()
             ->orders()
             ->with('items.product')
-            ->latest()
-            ->paginate($perPage);
+            ->filter($filters)
+            ->paginate($filters['per_page'] ?? 15);
 
         return $this->successResponse(
             new OrderCollection($orders),
@@ -48,25 +46,16 @@ class OrderController
         );
     }
 
-    public function adminIndex(Request $request): JsonResponse
+    public function adminIndex(AdminOrderIndexRequest $request): JsonResponse
     {
         Gate::authorize('viewAnyAdmin', Order::class);
 
-        $query = Order::query()
+        $filters = array_filter($request->validated(), fn ($value) => $value !== null);
+
+        $orders = Order::query()
             ->with(['user', 'items.product'])
-            ->latest();
-
-        /*
-         * GET /api/v1/admin/orders?status=pending
-         */
-        if ($request->filled('status')) {
-            $query->where(
-                'status',
-                $request->input('status')
-            );
-        }
-
-        $orders = $query->paginate(15);
+            ->filter($filters)
+            ->paginate($filters['per_page'] ?? 15);
 
         return $this->successResponse(
             OrderResource::collection($orders),

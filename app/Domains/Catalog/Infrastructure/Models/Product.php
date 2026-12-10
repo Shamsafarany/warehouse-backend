@@ -5,8 +5,10 @@ namespace App\Domains\Catalog\Infrastructure\Models;
 use App\Domains\Cart\Infrastructure\Models\CartItem;
 use App\Domains\Inventory\Infrastructure\Models\Inventory;
 use App\Domains\Order\Infrastructure\Models\OrderItem;
+use App\Domains\Shared\Infrastructure\Support\LikePattern;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -59,5 +61,34 @@ class Product extends Model
     public function orderItems(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function scopeSearch(Builder $query, string $term): Builder
+    {
+        $like = LikePattern::contains($term);
+
+        return $query->where(function (Builder $query) use ($like) {
+            $query->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$like])
+                ->orWhereRaw("LOWER(description) LIKE ? ESCAPE '!'", [$like]);
+        });
+    }
+
+    public function scopeInCategory(Builder $query, string $categoryId): Builder
+    {
+        return $query->where('category_id', $categoryId);
+    }
+
+    public function scopePriceBetween(Builder $query, ?float $min, ?float $max): Builder
+    {
+        return $query
+            ->when($min !== null, fn (Builder $query) => $query->where('price', '>=', $min))
+            ->when($max !== null, fn (Builder $query) => $query->where('price', '<=', $max));
+    }
+
+    public function scopeStockStatus(Builder $query, bool $inStock): Builder
+    {
+        return $query->whereHas('inventories', function (Builder $query) use ($inStock) {
+            $query->where('stock_quantity', $inStock ? '>' : '<=', 0);
+        });
     }
 }

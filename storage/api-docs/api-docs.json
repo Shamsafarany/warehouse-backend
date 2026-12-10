@@ -116,32 +116,8 @@
                     "401": {
                         "description": "Unauthenticated"
                     },
-                    "409": {
-                        "description": "Conflict - Insufficient stock (InsufficientStockException)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "example": false
-                                        },
-                                        "status_code": {
-                                            "type": "integer",
-                                            "example": 409
-                                        },
-                                        "message": {
-                                            "type": "string",
-                                            "example": "لا يمكن إخراج كمية أكبر من المخزون المتاح."
-                                        }
-                                    },
-                                    "type": "object"
-                                }
-                            }
-                        }
-                    },
                     "422": {
-                        "description": "Unprocessable Entity - Inactive product or validation failure",
+                        "description": "Unprocessable Entity - Inactive product, insufficient stock, or validation failure",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -337,11 +313,8 @@
                     "404": {
                         "description": "Cart item not found or belongs to another user (IDOR protection)"
                     },
-                    "409": {
-                        "description": "Conflict - Insufficient stock"
-                    },
                     "422": {
-                        "description": "Validation error"
+                        "description": "Validation error or insufficient stock"
                     }
                 },
                 "security": [
@@ -538,8 +511,8 @@
                     "404": {
                         "description": "Category not found"
                     },
-                    "409": {
-                        "description": "Conflict - Can't delete category because it contains products"
+                    "422": {
+                        "description": "Unprocessable Entity - Cannot delete a category that contains products"
                     }
                 },
                 "security": [
@@ -615,16 +588,130 @@
                 "tags": [
                     "Catalog - Products"
                 ],
-                "summary": "List paginated products with category and inventory (Public)",
+                "summary": "List, search and filter products (Public)",
+                "description": "Without any filter the first pages are served from a 10 minute cache that is cleared whenever a product or category changes. Filtered requests always read the database. Empty parameters are ignored.",
                 "operationId": "09f2714dc382da80f2108c87e6cd05d8",
                 "parameters": [
                     {
                         "name": "page",
                         "in": "query",
+                        "description": "Page number",
                         "required": false,
                         "schema": {
                             "type": "integer",
-                            "example": 1
+                            "example": 1,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Items per page (default 15)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "example": 15,
+                            "maximum": 100,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Matches the product name or description, case-insensitive. Maximum 100 characters",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "example": "hammer",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "category_id",
+                        "in": "query",
+                        "description": "Only products of this category",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "ulid",
+                            "example": "01H4Z3ABC1234567890ABCDEFG"
+                        }
+                    },
+                    {
+                        "name": "min_price",
+                        "in": "query",
+                        "description": "Minimum price, inclusive",
+                        "required": false,
+                        "schema": {
+                            "type": "number",
+                            "format": "float",
+                            "example": 10,
+                            "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "max_price",
+                        "in": "query",
+                        "description": "Maximum price, inclusive. Must not be below min_price",
+                        "required": false,
+                        "schema": {
+                            "type": "number",
+                            "format": "float",
+                            "example": 100,
+                            "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "in_stock",
+                        "in": "query",
+                        "description": "1 returns only products with stock, 0 returns only sold out products",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "enum": [
+                                0,
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "is_active",
+                        "in": "query",
+                        "description": "1 returns only active products, 0 only inactive ones",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "enum": [
+                                0,
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "description": "Sort column (default created_at)",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "price",
+                                "name",
+                                "created_at"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "direction",
+                        "in": "query",
+                        "description": "Sort direction (default desc)",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "asc",
+                                "desc"
+                            ]
                         }
                     }
                 ],
@@ -652,6 +739,9 @@
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "description": "Validation error - an unknown sort column, per_page above 100, a negative or reversed price range, or a non boolean flag"
                     }
                 }
             }
@@ -690,7 +780,8 @@
                 "tags": [
                     "Catalog - Products"
                 ],
-                "summary": "Create a new product with initial inventory (Admin Only)",
+                "summary": "Create a new product with an empty inventory (Admin Only)",
+                "description": "An inventory row with 0 stock is created together with the product. Add stock afterwards with the inventory adjust endpoint. When is_active is not sent it defaults to false because the new product has no stock.",
                 "operationId": "677541997af6410d693a31af6c2ca7fe",
                 "requestBody": {
                     "required": true,
@@ -700,8 +791,7 @@
                                 "required": [
                                     "category_id",
                                     "name",
-                                    "price",
-                                    "stock"
+                                    "price"
                                 ],
                                 "properties": {
                                     "category_id": {
@@ -720,10 +810,6 @@
                                         "type": "number",
                                         "format": "float",
                                         "example": 29.99
-                                    },
-                                    "stock": {
-                                        "type": "integer",
-                                        "example": 100
                                     },
                                     "is_active": {
                                         "type": "boolean",
@@ -788,8 +874,8 @@
                     "404": {
                         "description": "Product not found"
                     },
-                    "409": {
-                        "description": "Conflict - Cannot delete product linked to active orders"
+                    "422": {
+                        "description": "Unprocessable Entity - Cannot delete a product that is linked to orders"
                     }
                 },
                 "security": [
@@ -822,14 +908,27 @@
                         "application/json": {
                             "schema": {
                                 "properties": {
+                                    "category_id": {
+                                        "type": "string",
+                                        "example": "01H4Z3ABC1234567890ABCDEFG"
+                                    },
                                     "name": {
                                         "type": "string",
                                         "example": "Updated Wireless Mouse"
+                                    },
+                                    "description": {
+                                        "type": "string",
+                                        "example": "New description",
+                                        "nullable": true
                                     },
                                     "price": {
                                         "type": "number",
                                         "format": "float",
                                         "example": 24.99
+                                    },
+                                    "is_active": {
+                                        "type": "boolean",
+                                        "example": true
                                     }
                                 },
                                 "type": "object"
@@ -903,14 +1002,6 @@
                                         "type": "string",
                                         "format": "password",
                                         "example": "password123"
-                                    },
-                                    "role": {
-                                        "type": "string",
-                                        "example": "customer",
-                                        "enum": [
-                                            "admin",
-                                            "customer"
-                                        ]
                                     }
                                 },
                                 "type": "object"
@@ -920,10 +1011,10 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "User registered successfully"
+                        "description": "User registered successfully. The role is always customer"
                     },
                     "422": {
-                        "description": "Validation error"
+                        "description": "Validation error. Sending a role field is rejected"
                     },
                     "429": {
                         "description": "Too many requests"
@@ -969,7 +1060,7 @@
                         "description": "Logged in successfully"
                     },
                     "401": {
-                        "description": "Invalid credentials"
+                        "description": "Invalid credentials (message: بيانات الدخول غير صحيحة.)"
                     },
                     "422": {
                         "description": "Validation error"
@@ -1009,10 +1100,48 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Reset link sent successfully"
+                        "description": "Always returned for a valid email format, whether or not the account exists (prevents user enumeration). If the account exists, a reset link is emailed."
                     },
                     "422": {
                         "description": "Validation error"
+                    },
+                    "429": {
+                        "description": "Too many requests"
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/reset-password/{token}": {
+            "get": {
+                "tags": [
+                    "Identity - Authentication"
+                ],
+                "summary": "Target of the link in the reset email. Redirects to the frontend reset page",
+                "operationId": "608c53383c2d7fc8ba8a27e8fa8565e3",
+                "parameters": [
+                    {
+                        "name": "token",
+                        "in": "path",
+                        "description": "Password reset token",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "email",
+                        "in": "query",
+                        "description": "Email of the account being reset",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "email"
+                        }
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirects to FRONTEND_URL/reset-password?token=...&email=..."
                     },
                     "429": {
                         "description": "Too many requests"
@@ -1066,7 +1195,10 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Password changed successfully"
+                        "description": "Password changed successfully. All existing login tokens of the user are revoked"
+                    },
+                    "400": {
+                        "description": "Invalid or expired reset token"
                     },
                     "422": {
                         "description": "Validation error"
@@ -1284,7 +1416,7 @@
                         "description": "User ID",
                         "required": true,
                         "schema": {
-                            "type": "integer"
+                            "type": "string"
                         }
                     },
                     {
@@ -1299,10 +1431,16 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Email verified successfully"
+                        "description": "Email verified successfully (or already verified)"
                     },
-                    "400": {
+                    "403": {
                         "description": "Invalid or expired signature"
+                    },
+                    "404": {
+                        "description": "User not found"
+                    },
+                    "422": {
+                        "description": "Verification hash does not match the user's email"
                     }
                 }
             }
@@ -1335,21 +1473,200 @@
                 ]
             }
         },
-        "/api/v1/inventories": {
+        "/api/v1/admin/users": {
+            "post": {
+                "tags": [
+                    "Admin - Users"
+                ],
+                "summary": "Create a user with a chosen role (Admin Only)",
+                "operationId": "262d160dda2e65e64f74f37197b3b805",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "first_name",
+                                    "last_name",
+                                    "email",
+                                    "password",
+                                    "password_confirmation",
+                                    "role"
+                                ],
+                                "properties": {
+                                    "first_name": {
+                                        "type": "string",
+                                        "example": "Sham"
+                                    },
+                                    "last_name": {
+                                        "type": "string",
+                                        "example": "Al Safarany"
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "example": "new.admin@example.com"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "format": "password",
+                                        "example": "password123"
+                                    },
+                                    "password_confirmation": {
+                                        "type": "string",
+                                        "format": "password",
+                                        "example": "password123"
+                                    },
+                                    "role": {
+                                        "type": "string",
+                                        "example": "admin",
+                                        "enum": [
+                                            "admin",
+                                            "customer"
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "User created. A verification email is sent to the new user",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "status_code": {
+                                            "type": "integer",
+                                            "example": 201
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "تم إنشاء المستخدم بنجاح"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated"
+                    },
+                    "403": {
+                        "description": "Forbidden - Admin access required"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/admin/inventories": {
             "get": {
                 "tags": [
                     "Catalog - Inventories"
                 ],
-                "summary": "List paginated inventories (Public)",
-                "operationId": "b07e8a83cad3b6039923b8c2257edfbd",
+                "summary": "List, search and filter inventories (Admin Only)",
+                "description": "Each item reports its stock movement count. Empty parameters are ignored. low_stock compares the stock with the threshold stored on each inventory row.",
+                "operationId": "63d342ebcadb40cc65b7c3efc7eca8a6",
                 "parameters": [
                     {
                         "name": "page",
                         "in": "query",
+                        "description": "Page number",
                         "required": false,
                         "schema": {
                             "type": "integer",
-                            "example": 1
+                            "example": 1,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Items per page (default 15)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "example": 15,
+                            "maximum": 100,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Matches the product name, case-insensitive. Maximum 100 characters",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "example": "hammer",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "low_stock",
+                        "in": "query",
+                        "description": "1 returns items whose stock is below their own low stock threshold, 0 returns items at or above it",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "enum": [
+                                0,
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "out_of_stock",
+                        "in": "query",
+                        "description": "1 returns items with zero stock, 0 returns items with stock",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "enum": [
+                                0,
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "description": "Sort column (default created_at)",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "stock_quantity",
+                                "created_at",
+                                "updated_at"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "direction",
+                        "in": "query",
+                        "description": "Sort direction (default desc)",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "asc",
+                                "desc"
+                            ]
                         }
                     }
                 ],
@@ -1370,32 +1687,47 @@
                                         },
                                         "message": {
                                             "type": "string",
-                                            "example": "تم استرجاع المخزون بنجاح"
+                                            "example": "تم استرجاع قائمة المخزون بنجاح"
                                         }
                                     },
                                     "type": "object"
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "Unauthenticated"
+                    },
+                    "403": {
+                        "description": "Forbidden - Admin access required"
+                    },
+                    "422": {
+                        "description": "Validation error - an unknown sort column, per_page above 100 or a non boolean flag"
                     }
-                }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
             }
         },
-        "/api/v1/inventories/{id}": {
+        "/api/v1/admin/inventories/{id}": {
             "get": {
                 "tags": [
                     "Catalog - Inventories"
                 ],
-                "summary": "Get inventory details (Public)",
-                "operationId": "83a4d855a6719d1e471a0cb0c915be0f",
+                "summary": "Get inventory details with its product and stock movements (Admin Only)",
+                "operationId": "1c6bbcc6237bd01af014d5c4de4d58d4",
                 "parameters": [
                     {
                         "name": "id",
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "integer",
-                            "example": 1
+                            "type": "string",
+                            "format": "ulid",
+                            "example": "01H4Z3ABC1234567890ABCDEFG"
                         }
                     }
                 ],
@@ -1403,18 +1735,28 @@
                     "200": {
                         "description": "Successful operation"
                     },
+                    "401": {
+                        "description": "Unauthenticated"
+                    },
+                    "403": {
+                        "description": "Forbidden - Admin access required"
+                    },
                     "404": {
                         "description": "Inventory not found"
                     }
-                }
-            }
-        },
-        "/api/v1/admin/inventories/{id}": {
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
             "patch": {
                 "tags": [
                     "Catalog - Inventories"
                 ],
                 "summary": "Update inventory metadata such as reserved quantity (Admin Only)",
+                "description": "stock_quantity is prohibited here. Use the adjust endpoint so that every change is logged as a stock movement.",
                 "operationId": "a5b2e0d545d338198c8d8ed6661e2134",
                 "parameters": [
                     {
@@ -1422,8 +1764,9 @@
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "integer",
-                            "example": 1
+                            "type": "string",
+                            "format": "ulid",
+                            "example": "01H4Z3ABC1234567890ABCDEFG"
                         }
                     }
                 ],
@@ -1432,9 +1775,6 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "required": [
-                                    "reserved_quantity"
-                                ],
                                 "properties": {
                                     "reserved_quantity": {
                                         "type": "integer",
@@ -1512,8 +1852,9 @@
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "integer",
-                            "example": 1
+                            "type": "string",
+                            "format": "ulid",
+                            "example": "01H4Z3ABC1234567890ABCDEFG"
                         }
                     }
                 ],
@@ -1568,8 +1909,8 @@
                     "404": {
                         "description": "Inventory not found"
                     },
-                    "409": {
-                        "description": "Conflict - Insufficient stock for 'out' adjustment",
+                    "422": {
+                        "description": "Unprocessable Entity - Validation error, or insufficient stock for 'out' adjustment",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1580,7 +1921,7 @@
                                         },
                                         "status_code": {
                                             "type": "integer",
-                                            "example": 409
+                                            "example": 422
                                         },
                                         "message": {
                                             "type": "string",
@@ -1591,9 +1932,6 @@
                                 }
                             }
                         }
-                    },
-                    "422": {
-                        "description": "Validation error"
                     }
                 },
                 "security": [
@@ -1616,8 +1954,9 @@
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "integer",
-                            "example": 1
+                            "type": "string",
+                            "format": "ulid",
+                            "example": "01H4Z3ABC1234567890ABCDEFG"
                         }
                     },
                     {
@@ -1677,16 +2016,96 @@
                 "tags": [
                     "Orders"
                 ],
-                "summary": "Get customer order history (Customer)",
+                "summary": "Get and filter the customer's own order history (Customer)",
+                "description": "Only the authenticated customer's orders are ever returned. Empty parameters are ignored.",
                 "operationId": "d9d2f10183f9c45334b539241cdf2201",
                 "parameters": [
                     {
                         "name": "page",
                         "in": "query",
+                        "description": "Page number",
                         "required": false,
                         "schema": {
                             "type": "integer",
-                            "example": 1
+                            "example": 1,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Only orders with this status",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "pending",
+                                "confirmed",
+                                "processing",
+                                "shipped",
+                                "delivered",
+                                "cancelled"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day to include, YYYY-MM-DD, from 00:00:00",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-02-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day to include, YYYY-MM-DD, until 23:59:59. Must not be before from",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-02-28"
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "description": "Sort column (default created_at)",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "total_amount"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "direction",
+                        "in": "query",
+                        "description": "Sort direction (default desc)",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "asc",
+                                "desc"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Items per page (default 15)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "example": 15,
+                            "maximum": 100,
+                            "minimum": 1
                         }
                     }
                 ],
@@ -1717,6 +2136,9 @@
                     },
                     "401": {
                         "description": "Unauthenticated"
+                    },
+                    "422": {
+                        "description": "Validation error - unknown status, invalid dates, to before from, or per_page outside 1 to 100"
                     }
                 },
                 "security": [
@@ -1777,7 +2199,7 @@
                                         },
                                         "message": {
                                             "type": "string",
-                                            "example": "فشل في إنشاء الطلب."
+                                            "example": "لا يمكن إتمام الطلب، السلة فارغة."
                                         }
                                     },
                                     "type": "object"
@@ -1858,7 +2280,8 @@
                 "tags": [
                     "Orders"
                 ],
-                "summary": "Cancel a pending order and restore inventory (Customer)",
+                "summary": "Cancel an order and restore inventory (Customer)",
+                "description": "Allowed while the order state machine permits cancelling, which is pending and confirmed. The ordered quantities are returned to stock and a stock movement is written for each item.",
                 "operationId": "2b779d4847ab17a9a19f7f35547967af",
                 "parameters": [
                     {
@@ -1921,16 +2344,118 @@
                 "tags": [
                     "Admin - Orders"
                 ],
-                "summary": "List all system-wide orders (Admin Only)",
+                "summary": "List, search and filter all orders (Admin Only)",
+                "description": "Empty parameters are ignored.",
                 "operationId": "0e8cda93a6d110d537bc344c3e0b9438",
                 "parameters": [
                     {
                         "name": "page",
                         "in": "query",
+                        "description": "Page number",
                         "required": false,
                         "schema": {
                             "type": "integer",
-                            "example": 1
+                            "example": 1,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Only orders with this status",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "pending",
+                                "confirmed",
+                                "processing",
+                                "shipped",
+                                "delivered",
+                                "cancelled"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "user_id",
+                        "in": "query",
+                        "description": "Only orders of this customer",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "ulid",
+                            "example": "01H4Z3ABC1234567890ABCDEFG"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Matches the order number, or the customer email, first name or last name, case-insensitive. Maximum 100 characters",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "example": "alice@",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day to include, YYYY-MM-DD, from 00:00:00",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-02-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day to include, YYYY-MM-DD, until 23:59:59. Must not be before from",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-02-28"
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "description": "Sort column (default created_at)",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "created_at",
+                                "total_amount"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "direction",
+                        "in": "query",
+                        "description": "Sort direction (default desc)",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "asc",
+                                "desc"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Items per page (default 15)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "example": 15,
+                            "maximum": 100,
+                            "minimum": 1
                         }
                     }
                 ],
@@ -1964,6 +2489,9 @@
                     },
                     "403": {
                         "description": "Forbidden - Admin access required"
+                    },
+                    "422": {
+                        "description": "Validation error - unknown status or customer, invalid dates, to before from, unknown sort column, or per_page outside 1 to 100"
                     }
                 },
                 "security": [
@@ -1979,6 +2507,7 @@
                     "Admin - Orders"
                 ],
                 "summary": "Update order status via state machine validation (Admin Only)",
+                "description": "Allowed moves: pending to confirmed or cancelled, confirmed to processing or cancelled, processing to shipped, shipped to delivered. Delivered and cancelled are final. Setting cancelled runs the same cancellation as the customer cancel route, so the stock is returned and stock movements are written.",
                 "operationId": "d059ff3dc7311b9df65feb71a2fdd74e",
                 "parameters": [
                     {
@@ -2101,6 +2630,10 @@
         {
             "name": "Identity - Authentication",
             "description": "Endpoints for user registration, login, logout, token refresh, password reset, email verification, and profile management"
+        },
+        {
+            "name": "Admin - Users",
+            "description": "Admin-only user management"
         },
         {
             "name": "Catalog - Inventories",
