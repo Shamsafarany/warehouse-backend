@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Domains\Inventory\Presentation\Http\Controllers;
+use App\Domains\Inventory\Presentation\Http\Requests\InventoryIndexRequest;
 use App\Domains\Inventory\Presentation\Http\Requests\StoreInventoryRequest;
 use App\Domains\Inventory\Presentation\Http\Requests\StoreStockAdjustRequest;
 use App\Domains\Inventory\Presentation\Http\Requests\UpdateInventoryRequest;
@@ -19,9 +20,9 @@ class InventoryController extends Controller
 
     public function __construct(protected InventoryService $inventoryService) {}
 
-    public function index(): JsonResponse
+    public function index(InventoryIndexRequest $request): JsonResponse
     {
-        $inventories = $this->inventoryService->paginate();
+        $inventories = $this->inventoryService->paginate($request->validated());
 
         return $this->successResponse(
             new InventoryCollection($inventories),
