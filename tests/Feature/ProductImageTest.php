@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Domains\Catalog\Infrastructure\Models\Product;
 use App\Domains\Catalog\Infrastructure\Models\ProductImage;
 use App\Domains\Catalog\Presentation\Filament\Resources\Products\Pages\ListProducts;
+use App\Domains\Catalog\Presentation\Filament\Resources\Products\Pages\ViewProduct;
+use App\Domains\Catalog\Presentation\Filament\Resources\Products\ProductResource;
 use App\Domains\Identity\Domain\Enums\UserRole;
 use App\Domains\Identity\Infrastructure\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,5 +61,28 @@ class ProductImageTest extends TestCase
             ->assertCanSeeTableRecords([$product])
             ->assertTableColumnExists('images.url')
             ->assertSee('https://example.com/main.jpg');
+    }
+
+    public function test_admin_product_view_page_shows_details_images_and_edit_button(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
+        $product = Product::factory()->create(['name' => 'Steel Hammer']);
+        ProductImage::factory()->create(['product_id' => $product->id, 'url' => 'https://example.com/main.jpg', 'is_primary' => true]);
+
+        $this->get(ProductResource::getUrl('view', ['record' => $product]))
+            ->assertOk()
+            ->assertSee('Steel Hammer')
+            ->assertSee('https://example.com/main.jpg');
+
+        Livewire::test(ViewProduct::class, ['record' => $product->getRouteKey()])
+            ->assertActionVisible('edit');
+    }
+
+    public function test_customer_cannot_open_the_product_view_page(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => UserRole::CUSTOMER]));
+        $product = Product::factory()->create();
+
+        $this->get(ProductResource::getUrl('view', ['record' => $product]))->assertStatus(403);
     }
 }
