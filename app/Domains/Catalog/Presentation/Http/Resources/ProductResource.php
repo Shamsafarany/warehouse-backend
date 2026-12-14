@@ -13,6 +13,7 @@ class ProductResource extends JsonResource
             'type' => 'product',
             'id' => $this->id,
             'category' => new CategoryResource($this->whenLoaded('category')),
+            'images' => ProductImageResource::collection($this->whenLoaded('images')),
             'name' => $this->name,
             'description' => $this->description,
             'price' => (float) $this->price,

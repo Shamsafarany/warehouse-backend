@@ -79,3 +79,34 @@ after every change.
 - Do NOT install, upgrade, or remove packages/dependencies unless explicitly instructed.
 - Do NOT touch `.env` files, secrets, or server/deployment configs unless explicitly instructed.
 - Do NOT leave `TODO` comments, placeholder stubs, or mock implementations instead of finishing the requested logic.
+
+## Frontend UI & Component Standards
+
+### Core Philosophy
+- Keep components **small, clear, and boring**. Prioritize readability over clever abstractions.
+- Every component must have **one clear responsibility** and stay under ~120 lines. If a component grows larger, split it into smaller sub-components (e.g., `ProductTable.jsx`, `ProductRow.jsx`, `ProductFormModal.jsx`).
+- Do **not** install extra UI libraries, state managers (Redux, Zustand), or animation packages unless explicitly requested. Use React state, props, and standard React Router.
+
+### Folder Structure
+- `src/api/` — All HTTP requests, auth headers, and API response mapping. UI components must never call `fetch` or `axios` directly.
+- `src/components/ui/` — Simple, reusable building blocks (`Button`, `Input`, `Modal`, `Badge`, `Table`, `Spinner`, `EmptyState`). Keep these completely free of domain/business logic.
+- `src/features/<domain>/` — Screens and components for one domain (e.g., `categories/`, `products/`, `inventory/`, `orders/`).
+- `src/styles/tokens.css` — All colors, spacing, font sizes, and border radii as CSS variables.
+
+### Styling Rules
+- Match the provided Figma layout, spacing, and color palette using CSS variables from `tokens.css`.
+- Never hardcode random hex colors or magic pixel values inside feature components.
+- Keep layouts responsive across desktop and mobile without overly complex CSS hacks.
+
+### Data, State & Backend Boundaries
+- **No frontend business logic:** Never calculate stock availability, order totals, or user permissions in React. Always render values returned by the backend API.
+- **Strict API contract:** Only use endpoints and JSON field names defined in our backend API responses. Never invent fields or leave inline mock arrays inside UI components.
+- **Required view states:** Every page or list that loads data must explicitly handle 4 states:
+  1. `loading` (spinner or skeleton)
+  2. `error` (clear error message + retry option)
+  3. `empty` (clean empty state message)
+  4. `populated` (normal UI)
+- **Form safety:** Always disable submit buttons while a request is in flight (`isSubmitting`) and display field-level validation errors returned by the backend (`422` responses).
+
+### Change Boundaries
+- Build or modify **only** the requested screen or component. Never refactor unrelated files or rename existing components without asking first.

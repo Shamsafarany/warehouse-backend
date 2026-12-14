@@ -6,7 +6,9 @@ use App\Domains\Catalog\Application\Actions\Product\DeleteProductAction;
 use App\Domains\Shared\Domain\Exceptions\BusinessRuleException;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
@@ -19,6 +21,10 @@ class ProductsTable
     {
         return $table
             ->columns([
+                ImageColumn::make('images.url')
+                    ->label('Images')
+                    ->stacked()
+                    ->limit(3),
                 TextColumn::make('name')
                     ->searchable()
                     ->sortable(),
@@ -47,6 +53,7 @@ class ProductsTable
                     ->label('Active'),
             ])
             ->recordActions([
+                ViewAction::make(),
                 EditAction::make(),
                 DeleteAction::make()
                     ->using(function (Model $record, DeleteAction $action): bool {

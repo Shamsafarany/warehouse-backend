@@ -6,7 +6,9 @@ use App\Domains\Catalog\Infrastructure\Models\Product;
 use App\Domains\Catalog\Presentation\Filament\Resources\Products\Pages\CreateProduct;
 use App\Domains\Catalog\Presentation\Filament\Resources\Products\Pages\EditProduct;
 use App\Domains\Catalog\Presentation\Filament\Resources\Products\Pages\ListProducts;
+use App\Domains\Catalog\Presentation\Filament\Resources\Products\Pages\ViewProduct;
 use App\Domains\Catalog\Presentation\Filament\Resources\Products\Schemas\ProductForm;
+use App\Domains\Catalog\Presentation\Filament\Resources\Products\Schemas\ProductInfolist;
 use App\Domains\Catalog\Presentation\Filament\Resources\Products\Tables\ProductsTable;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -31,6 +33,11 @@ class ProductResource extends Resource
         return ProductForm::configure($schema);
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        return ProductInfolist::configure($schema);
+    }
+
     public static function table(Table $table): Table
     {
         return ProductsTable::configure($table);
@@ -41,6 +48,7 @@ class ProductResource extends Resource
         return [
             'index' => ListProducts::route('/'),
             'create' => CreateProduct::route('/create'),
+            'view' => ViewProduct::route('/{record}'),
             'edit' => EditProduct::route('/{record}/edit'),
         ];
     }
