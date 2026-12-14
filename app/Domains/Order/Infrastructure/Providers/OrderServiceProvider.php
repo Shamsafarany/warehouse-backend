@@ -2,7 +2,9 @@
 
 namespace App\Domains\Order\Infrastructure\Providers;
 
+use App\Domains\Order\Application\Listeners\IssueInvoiceOnOrderConfirmed;
 use App\Domains\Order\Application\Listeners\SendOrderPlacedEmail;
+use App\Domains\Order\Domain\Events\OrderConfirmed;
 use App\Domains\Order\Domain\Events\OrderPlaced;
 use App\Domains\Order\Infrastructure\Models\Order;
 use App\Domains\Order\Infrastructure\Observers\OrderObserver;
@@ -20,5 +22,6 @@ class OrderServiceProvider extends ServiceProvider
         Order::observe(OrderObserver::class);
 
         Event::listen(OrderPlaced::class, SendOrderPlacedEmail::class);
+        Event::listen(OrderConfirmed::class, IssueInvoiceOnOrderConfirmed::class);
     }
 }

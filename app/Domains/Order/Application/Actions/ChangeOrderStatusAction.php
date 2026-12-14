@@ -3,6 +3,7 @@
 namespace App\Domains\Order\Application\Actions;
 
 use App\Domains\Order\Domain\Enums\OrderStatus;
+use App\Domains\Order\Domain\Events\OrderConfirmed;
 use App\Domains\Order\Domain\StateMachine\OrderStateMachine;
 use App\Domains\Order\Infrastructure\Models\Order;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,10 @@ class ChangeOrderStatusAction
             );
 
             $order->save();
+
+            if ($newStatus === OrderStatus::CONFIRMED) {
+                event(new OrderConfirmed($order));
+            }
 
             return $order->load('items.product');
         });
